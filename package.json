@@ -8,7 +8,9 @@
     "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "edit": "node scripts/editor-server.mjs",
+    "astro": "astro",
+    "pdf": "node scripts/export-pdf.mjs"
   },
   "dependencies": {
     "astro": "^6.4.8"

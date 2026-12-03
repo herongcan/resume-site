@@ -1,0 +1,499 @@
+{
+  "meta": {
+    "version": "v0.7",
+    "updatedAt": "2026-12-03",
+    "positioning": "primary-backend / secondary-fullstack",
+    "source": "何荣璨-高级Java后端-简历.md（2026-12-03 版，2 页）"
+  },
+  "profile": {
+    "name": "何荣璨",
+    "headline": "8 年 Java 后端与微服务 | 平台研发 / 流程编排 / 系统集成",
+    "headlineLines": [
+      "8 年 Java 后端，把系统",
+      "从设计做到交付"
+    ],
+    "subline": "8 年 Java 后端与微服务 · 专注平台研发、流程编排与系统集成",
+    "title": "高级 Java 后端工程师",
+    "titleTags": [
+      "平台研发",
+      "流程编排",
+      "系统集成"
+    ],
+    "titleTagsAlt": [
+      "平台研发",
+      "微服务架构",
+      "全栈交付"
+    ],
+    "expectRole": "高级 Java 后端工程师",
+    "expectCity": "深圳",
+    "years": 8,
+    "location": "深圳",
+    "email": "herc888888@gmail.com",
+    "github": "github.com/herongcan",
+    "phone": "13823727972",
+    "status": "",
+    "preferContact": [
+      "email",
+      "github"
+    ],
+    "phoneOnPublicSite": true
+  },
+  "education": {
+    "school": "广东石油化工学院",
+    "degree": "统招本科",
+    "period": "2014-2018",
+    "extra": "CET-4"
+  },
+  "links": {
+    "github": "https://github.com/herongcan",
+    "clsNewsRepo": "https://github.com/herongcan/cls-news",
+    "clsNewsDemo": "https://news.herongcan.icu/",
+    "freemailUpstream": "https://github.com/idinging/freemail",
+    "freemailDemo": "https://freemail.herc888888.workers.dev/",
+    "bossJobRepo": "https://github.com/herongcan/boss-job-fetch",
+    "bossJobStore": "https://chromewebstore.google.com/detail/dniigiffebffjhcpbmjpcljbffhogbmp"
+  },
+  "advantages": [
+    {
+      "title": "资深后端与工程架构",
+      "body": "具备 8 年 Java 后端与微服务研发经验，擅长微服务拆分、接口设计、数据建模；具备上线治理与管理后台全栈交付能力。"
+    },
+    {
+      "title": "复杂业务与平台能力",
+      "body": "具备长链路任务、多场景路由、多渠道触达的系统建设经验；擅长通过配置驱动流程编排，支撑多元业务场景快速扩展。"
+    },
+    {
+      "title": "稳定性与工程治理",
+      "body": "擅长线程池异步、批量任务、MQ 异步解耦、分布式锁、CAS 与补偿机制等稳定性治理，能在多任务、异步与状态推进场景下保障数据一致性与交付质量。"
+    }
+  ],
+  "skills": [
+    {
+      "group": "语言与框架",
+      "items": [
+        "Java",
+        "Spring Boot",
+        "Spring Cloud Gateway、Nacos、OpenFeign",
+        "Spring MVC",
+        "MyBatis"
+      ],
+      "weight": 0.95,
+      "proof": "俏租机、icore 银行核心、粮情云等项目的后端主语言与框架"
+    },
+    {
+      "group": "架构与分布式",
+      "items": [
+        "微服务拆分",
+        "分布式锁",
+        "缓存",
+        "消息队列",
+        "RESTful API",
+        "接口治理与幂等设计"
+      ],
+      "weight": 0.92,
+      "proof": "俏租机微服务拆分与接口治理、icore 分布式锁、租后作业平台 MQ 异步落库"
+    },
+    {
+      "group": "规则与流程",
+      "items": [
+        "规则引擎",
+        "任务治理",
+        "流程编排",
+        "幂等重试"
+      ],
+      "weight": 0.85,
+      "proof": "SpEL 配置化链路、多供应商策略路由与任务流转"
+    },
+    {
+      "group": "数据与中间件",
+      "items": [
+        "MySQL",
+        "Redis",
+        "RabbitMQ",
+        "XXL-Job",
+        "Nginx",
+        "Zookeeper"
+      ],
+      "weight": 73,
+      "proof": "额度冻结模块查询优化、任务调度、分布式锁与缓存实践"
+    },
+    {
+      "group": "交付与工程化",
+      "items": [
+        "Maven",
+        "Git",
+        "Jenkins（CI/CD）",
+        "Linux",
+        "Docker",
+        "GitHub Actions"
+      ],
+      "weight": 0.8,
+      "proof": "cls-news 的 Docker + CI 自动发布；粮情云 Jenkins 部署"
+    },
+    {
+      "group": "管理后台交付",
+      "items": [
+        "Angular",
+        "Vue",
+        "JavaScript",
+        "TypeScript",
+        "Ng-Alain",
+        "Ng-Zorro",
+        "Element UI"
+      ],
+      "weight": -15,
+      "proof": "Angular、Vue 等的前端开发实践"
+    },
+    {
+      "group": "AI 应用",
+      "items": [
+        "Spring AI",
+        "Agent/智能体",
+        "Prompt 工程",
+        "Tool Calling",
+        "RAG知识库问答",
+        "Embedding 向量检索"
+      ],
+      "weight": 0.9,
+      "proof": "cls-news：Spring AI + SQLite 向量检索、Tool Calling、SSE 流式输出与角色配额"
+    }
+  ],
+  "experiences": [
+    {
+      "company": "租享生活",
+      "companyLegal": "深圳市租享生活科技有限公司",
+      "role": "高级后端工程师",
+      "period": "2021.10-至今",
+      "points": [
+        "负责 3C 租赁平台风控决策、租后作业两大业务域的后台研发，服务支付宝、京东、抖音三端。",
+        "推动决策链路与多数据接入的平台化落地，支撑4类审批场景、30家数据服务商按策略扩展接入。",
+        "建设多供应商触达与租中、租后作业体系，覆盖6家短信、3家智能语音渠道，支撑催还与法诉全流程。",
+        "承担需求评审、方案评估、排期，协调需求部门、产品、测试完成上线验收；"
+      ]
+    },
+    {
+      "company": "长亮科技",
+      "companyLegal": "深圳市长亮科技股份有限公司",
+      "role": "Java 后端工程师",
+      "period": "2020.05-2021.09",
+      "points": [
+        "负责海外银行核心系统 icore 3.0 营销中心的活动与奖励模块，基于 Spring Cloud 完成模块设计、接口开发与上线交付，参与跨子系统评审与线上问题定位",
+        "基于 Redis 分布式锁保障奖励发放的并发一致性，避免重复发放。负责额度冻结/解冻模块，优化额度查询 SQL 与索引，支撑 Web/App 双端额度流程。"
+      ]
+    },
+    {
+      "company": "易通科技",
+      "companyLegal": "深圳市中软易通科技有限公司",
+      "role": "Java 后端开发（全栈交付）",
+      "period": "2018.07-2020.05",
+      "points": [
+        "负责 B2B 电商、数据平台与公众号的核心模块设计、接口开发与上线交付，基于 Spring Boot + Vue 完成前后端分离的管理后台。",
+        "基于 SSM + Shiro 完成权限、订单、数据大屏与 SSO 多系统集成，支撑多系统统一登录。"
+      ]
+    }
+  ],
+  "projects": [
+    {
+      "slug": "qiaozuji-platform",
+      "title": "俏租机 租赁风控决策平台",
+      "tagline": "规则决策、三方数据接入与任务流治理",
+      "role": "Java 后端",
+      "period": "2021.10-至今",
+      "stack": [
+        "Spring Cloud",
+        "Nacos",
+        "OpenFeign",
+        "Gateway",
+        "RabbitMQ",
+        "Redis",
+        "MySQL",
+        "MyBatis-Plus",
+        "URule",
+        "SpEL",
+        "Angular"
+      ],
+      "summary": "面向租赁行业租前准入的风控决策平台，覆盖任务编排、规则决策与三方数据接入，服务支付宝、京东、抖音等渠道。",
+      "highlights": [
+        {
+          "title": "动态决策架构",
+          "body": "以任务模型和阶段配置构建决策编排引擎，用 SpEL 驱动节点流转与分支判断，系统任务、三方数据、规则组与人工任务由策略工厂分派。新增节点、分支与规则组以配置交付，主流程无需改码。"
+        },
+        {
+          "title": "规则与数据调度",
+          "body": "规则组按场景和 SpEL 路由，组内规则顺序执行、拒绝短路，结果回写参数集供下游复用。三方数据按合作方、来源、流程匹配场景并绑定接口清单，30+ 数据源经统一接入层与策略适配扩展。"
+        },
+        {
+          "title": "稳定性治理",
+          "body": "任务以 MQ 驱动、分步推进，消费端手动 ACK。实例级分布式锁、乐观锁版本与执行状态校验保证串行幂等。任务、规则组、三方数据三个维度记录执行结果，失败重试断点续跑。异常通过失败重投、超时补偿、重试上限终态与消息监控人工重放兜底，保证最终一致。"
+        }
+      ],
+      "value": [
+        "流程、规则与数据源组合从代码解耦，新增节点、分支与规则组以配置交付。",
+        "同一套编排模型承载任务流转、规则调度与数据接入，可迁移至电商、物流供应链、制造、SaaS、企业服务等业务系统。"
+      ],
+      "featured": true,
+      "tier": "core"
+    },
+    {
+      "slug": "qiaozuji-operation",
+      "title": "俏租机 租后作业与法诉平台",
+      "tagline": "任务运营、触达治理与法诉调解",
+      "role": "Java 后端",
+      "period": "2021.10-2024.12",
+      "stack": [
+        "Spring Cloud",
+        "XXL-Job",
+        "RabbitMQ",
+        "Redis",
+        "MySQL",
+        "MyBatis-Plus",
+        "策略模式",
+        "Angular",
+        "Ng-Zorro"
+      ],
+      "summary": "租后作业平台，覆盖催收任务生成与分配、短信/智能语音触达、停复催、投诉、线下还款、法诉与调解等业务。",
+      "highlights": [
+        {
+          "title": "任务运营",
+          "body": "负责催收任务生成、按逾期阶段/任务等级/人员负载自动分案、月初重分配、任务等级提升与流转记录。"
+        },
+        {
+          "title": "触达治理",
+          "body": "基于策略模式 + 远程配置接入 6 家短信平台、3 家智能外呼平台，支持场景路由、模板配置、批量发送、回执回填与账单同步；通过名单过滤、频控去重、分批发送和 MQ 异步落库保障发送稳定性。"
+        },
+        {
+          "title": "法诉调解",
+          "body": "参与法诉案件、证据材料、文书模板、用印申请与调解还款计划等模块开发。"
+        }
+      ],
+      "value": [
+        "新增短信/外呼渠道按策略扩展，对接方式由改造降为配置。",
+        "任务分配、状态流转、策略路由、多供应商接入、异步处理，可迁移至客服工单、售后、物流调度、运营作业等平台型系统。"
+      ],
+      "featured": true,
+      "tier": "core"
+    },
+    {
+      "slug": "cls-news",
+      "title": "财经快讯分析助手（cls-news）",
+      "tagline": "增量采集、瀑布流检索、LLM 分析到 CI 自动发布",
+      "role": "个人项目",
+      "period": "2026",
+      "stack": [
+        "Spring Boot 3",
+        "SQLite",
+        "Spring AI",
+        "Docker",
+        "SSE"
+      ],
+      "summary": "独立完成采集、RAG 检索与 Agent 问答的全链路设计与部署，把服务端产品从技术选型做到上线。",
+      "highlights": [
+        {
+          "title": "全链路设计与部署",
+          "body": "独立完成采集、RAG 检索与 Agent 问答的全链路设计与部署，基于 Spring Boot 3 + Spring AI + SQLite 实现向量检索、工具调用、SSE 流式输出与角色配额控制，H5 与小程序同源发布，CI 自动构建。"
+        },
+        {
+          "title": "LLM 分析链路",
+          "body": "接入 DeepSeek 做利好/利空分析，支持分析状态、失败重试与并发去重。"
+        },
+        {
+          "title": "CI 自动发布",
+          "body": "通过 CI 流水线 + Docker 实现自动发布，配合 Cloudflare Tunnel 对外提供服务。"
+        }
+      ],
+      "value": [
+        "验证了「后端服务 + 外部 AI 能力 + 自动化交付」可以由一个人完整闭环，且线上可访问。"
+      ],
+      "links": [
+        {
+          "label": "GitHub",
+          "href": "https://github.com/herongcan/cls-news"
+        },
+        {
+          "label": "Demo",
+          "href": "https://news.herongcan.icu/"
+        }
+      ],
+      "featured": true,
+      "tier": "personal"
+    },
+    {
+      "slug": "freemail",
+      "title": "临时邮箱服务（freemail 二次开发）",
+      "tagline": "向 1.6k Star 开源项目提交并合并 fix PR",
+      "role": "开源贡献",
+      "period": "2026",
+      "stack": [
+        "Cloudflare Workers",
+        "D1",
+        "R2"
+      ],
+      "summary": "基于 1.6k Star 的开源项目 idinging/freemail 完成二次开发与部署。",
+      "highlights": [
+        {
+          "title": "开源贡献",
+          "body": "基于 1.6k Star 开源项目完成二次开发与部署，向 upstream 提交并合并 fix PR。"
+        },
+        {
+          "title": "Serverless 部署实践",
+          "body": "整套服务跑在 Cloudflare Workers 上，用 D1 存数据、R2 存对象，按 RESTful API 组织接口。"
+        }
+      ],
+      "value": [
+        "从使用者变成贡献者：代码进了上游主干。"
+      ],
+      "links": [
+        {
+          "label": "Upstream",
+          "href": "https://github.com/idinging/freemail"
+        },
+        {
+          "label": "Demo",
+          "href": "https://freemail.herc888888.workers.dev"
+        }
+      ],
+      "featured": true,
+      "tier": "personal"
+    },
+    {
+      "slug": "boss-job-fetch",
+      "title": "BOSS 岗位采集助手（Chrome 扩展）",
+      "tagline": "已上架 Chrome 应用商店的浏览器扩展",
+      "role": "个人项目",
+      "period": "2026",
+      "stack": [
+        "Chrome Extension",
+        "Content Script"
+      ],
+      "summary": "独立开发并上架 Chrome 应用商店；支持列表采集、JD 补全、失败重试/熔断与 CSV/JSON 导出，数据纯本地存储。",
+      "highlights": [
+        {
+          "title": "个人项目",
+          "body": "独立开发并上架 Chrome 应用商店；列表采集、JD 补全、失败重试/熔断与 CSV/JSON 导出，数据纯本地存储。"
+        },
+        {
+          "title": "失败重试与熔断",
+          "body": "采集过程支持失败重试与熔断，避免异常场景下无限请求。"
+        },
+        {
+          "title": "隐私边界",
+          "body": "数据只落本地 Local Storage，不上传任何服务器。"
+        }
+      ],
+      "value": [
+        "通过 Chrome 应用商店审核并上架。"
+      ],
+      "links": [
+        {
+          "label": "GitHub",
+          "href": "https://github.com/herongcan/boss-job-fetch"
+        }
+      ],
+      "featured": true,
+      "tier": "personal"
+    },
+    {
+      "slug": "icore",
+      "title": "icore 3.0 海外银行核心系统",
+      "tagline": "分布式微服务架构下的营销中台与额度模块",
+      "role": "Java 后端",
+      "period": "2020.05-2021.09",
+      "stack": [
+        "Spring Boot",
+        "Spring Cloud",
+        "SpringMVC",
+        "MyBatis",
+        "Zookeeper",
+        "Kafka",
+        "Redis"
+      ],
+      "summary": "分布式微服务架构下，负责营销中台活动奖励与额度冻结模块。",
+      "highlights": [
+        {
+          "title": "营销中台活动奖励",
+          "body": "负责活动、奖励模块研发与维护，基于 Redis 分布式锁保障奖励发放的并发一致性。"
+        },
+        {
+          "title": "额度冻结模块",
+          "body": "开发额度冻结/解冻模块并优化查询 SQL，支撑 Web/App 双端额度流程。"
+        }
+      ],
+      "value": [
+        "在银行核心系统的交付节奏下完成了并发控制与 SQL 优化的实战。"
+      ],
+      "featured": false,
+      "tier": "minor"
+    }
+  ],
+  "minorProjects": [
+    {
+      "title": "粮情云数据平台",
+      "period": "2019.06-2020.04",
+      "role": "Java 后端 / 管理后台交付（Vue）",
+      "stack": [
+        "Vue",
+        "Element UI",
+        "Spring Boot",
+        "MyBatis",
+        "Nginx",
+        "Redis"
+      ],
+      "summary": "Vue + Element UI + Spring Boot，交付报表、配置、告警模块与 WebSocket 实时测温。"
+    },
+    {
+      "title": "B2B 电商 / 数据大屏 / 公众号",
+      "period": "2018.07-2020.04",
+      "role": "Java 后端开发（兼 Vue 前端）",
+      "stack": [
+        "SSM",
+        "Shiro",
+        "Layui",
+        "Vue",
+        "MySQL"
+      ],
+      "summary": "SSM + Shiro + Layui，负责订单、权限、大屏与 SSO 接入。"
+    }
+  ],
+  "capabilityMigration": [
+    {
+      "capabilities": [
+        "规则配置",
+        "外部能力接入",
+        "任务流/审批",
+        "状态推进与幂等",
+        "管理后台交付"
+      ],
+      "scenarios": "电商、SaaS、物流供应链、制造、企业服务等复杂业务系统"
+    },
+    {
+      "capabilities": [
+        "任务分配",
+        "状态流转",
+        "策略路由",
+        "多供应商接入",
+        "异步处理"
+      ],
+      "scenarios": "客服工单、售后、物流调度、运营作业等平台型系统"
+    }
+  ],
+  "fullstackDeliveries": [
+    "Angular + Ng-Zorro：规则决策后台、租后作业管理平台（列表/详情、分单配置、审批、质检）",
+    "Vue + Element UI：数据管理平台报表、基础配置、告警模块（图表、导出、在线预览/打印）",
+    "前后端联调与 ACL 权限控制、SSO 多系统接入、大屏展示",
+    "能承担「Java 接口 + MySQL 建模 + 管理后台」的端到端交付"
+  ],
+  "techSummary": [
+    {
+      "title": "复杂业务与平台经验",
+      "body": "多端交易/履约、规则决策、租后作业 + 银行核心系统；熟悉状态流转、规则配置、三方协同与数据标准化，能力可迁移至电商、SaaS、物流供应链、制造、企业服务等场景。"
+    },
+    {
+      "title": "平台与架构",
+      "body": "配置化规则链路、多源数据接入、多供应商触达、任务流/审批、名单与预警；具备微服务拆分、接口治理与可扩展接入设计经验。"
+    },
+    {
+      "title": "稳定性与交付",
+      "body": "Redis 分布式锁、MQ 消息处理、任务版本号保障状态推进、失败处理与幂等；具备 Vue/Angular 管理后台 + Java 接口 + MySQL 的端到端交付能力，能承担需求拆解、方案评估、跨部门联调与上线交付。"
+    }
+  ]
+}

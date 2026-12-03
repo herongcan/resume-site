@@ -20,3 +20,9 @@ Thumbs.db
 # 日志
 npm-debug.log*
 pnpm-debug.log*
+
+# 编辑器自动备份（npm run edit 每次保存时生成）
+src/data/*.json.bak
+
+# 导出的简历 PDF（npm run pdf）
+print/

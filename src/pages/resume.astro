@@ -1,9 +1,18 @@
 ---
 import Base from '../layouts/Base.astro';
-import { profile, education, advantages, skills, experiences, projects, links } from '../data/resume';
+import { profile, education, advantages, skills, experiences, projects, minorProjects, links } from '../data/resume';
 import { url } from '../lib/paths';
 
-const featured = projects.filter((p) => p.featured);
+/** 打印版按简历结构分三节：核心项目 / 个人项目 / 其他项目 */
+const coreProjects = projects.filter((p) => p.tier === 'core');
+const personalProjects = projects.filter((p) => p.tier === 'personal');
+const otherProjects = [
+  ...projects
+    .filter((p) => p.tier === 'minor')
+    .map((p) => ({ title: p.title, period: p.period, summary: p.summary })),
+  ...minorProjects.map((m) => ({ title: m.title, period: m.period, summary: m.summary })),
+];
+
 const sortedSkills = [...skills].sort((a, b) => b.weight - a.weight);
 const contactLine = [
   profile.location,
@@ -11,10 +20,12 @@ const contactLine = [
   profile.phoneOnPublicSite ? profile.phone : '',
 ].filter(Boolean);
 
-/** 有外链的项目，用于「个人项目与开源」一节 */
-const linkedProjects = projects
-  .filter((p) => (p.links?.length ?? 0) > 0)
-  .map((p) => ({ title: p.title, links: p.links ?? [] }));
+/** 求职意向行：任一字段为空时不留孤立的间隔符 */
+const intentLine = [profile.expectRole, profile.expectCity].filter(Boolean).join(' · ');
+
+/** 链接显示：去掉协议与 github.com 前缀，避免「GitHub · github.com/xxx」重复 */
+const shortHref = (h: string) =>
+  h.replace(/^https?:\/\//, '').replace(/^github\.com\//, '').replace(/\/$/, '');
 ---
 
 <Base
@@ -32,7 +43,7 @@ const linkedProjects = projects
     <header class="sheet__head">
       <div class="sheet__id">
         <h1>{profile.name}</h1>
-        <p class="sheet__role">{profile.title}</p>
+        <p class="sheet__role">{profile.subline}</p>
       </div>
       <ul class="sheet__contact mono">
         {contactLine.map((c) => <li>{c}</li>)}
@@ -42,7 +53,7 @@ const linkedProjects = projects
 
     <p class="sheet__intent">
       <span class="sheet__label">求职意向</span>
-      {profile.expectRole} · {profile.expectCity}
+      {intentLine}
     </p>
 
     <section class="sheet__section">
@@ -82,8 +93,8 @@ const linkedProjects = projects
     </section>
 
     <section class="sheet__section">
-      <h2>项目经历</h2>
-      {featured.map((p) => (
+      <h2>核心项目</h2>
+      {coreProjects.map((p) => (
         <div class="sheet__job">
           <div class="sheet__job-top">
             <h3>
@@ -93,12 +104,61 @@ const linkedProjects = projects
             </h3>
             <span class="mono sheet__period">{p.period.replace('-', ' – ')}</span>
           </div>
-          <p class="sheet__desc">{p.tagline}</p>
+          <p class="sheet__field"><b>技术栈</b>：{p.stack.join(' / ')}</p>
+          <p class="sheet__field"><b>项目描述</b>：{p.summary}</p>
           <ul class="sheet__list">
-            {p.value.map((v) => <li>{v}</li>)}
+            {p.highlights.map((h) => (
+              <li><b>{h.title}</b>：{h.body}</li>
+            ))}
           </ul>
+          <p class="sheet__value">
+            <span class="sheet__label">项目价值</span>
+            {p.value.join('')}
+          </p>
         </div>
       ))}
+    </section>
+
+    <section class="sheet__section">
+      <h2>个人项目 / 开源贡献</h2>
+      {personalProjects.map((p) => (
+        <div class="sheet__job">
+          <div class="sheet__job-top">
+            <h3>
+              <a href={url(`/projects/${p.slug}`)}>{p.title}</a>
+              <span class="sheet__sep">·</span>
+              <span class="sheet__role-sm">{p.role}</span>
+            </h3>
+            <span class="sheet__stack sheet__stack--right">{p.stack.join(' / ')}</span>
+          </div>
+          <ul class="sheet__list">
+            <li>{p.highlights[0].body}</li>
+          </ul>
+          {p.links?.length ? (
+            <p class="sheet__links">
+              {p.links.map((l, i) => (
+                <span>
+                  {i > 0 && '　'}
+                  {l.label} · <a href={l.href} target="_blank" rel="noreferrer">{shortHref(l.href)}</a>
+                </span>
+              ))}
+            </p>
+          ) : null}
+        </div>
+      ))}
+    </section>
+
+    <section class="sheet__section">
+      <h2>其他项目</h2>
+      <ul class="sheet__list">
+        {otherProjects.map((o) => (
+          <li>
+            <b>{o.title}</b>
+            <span class="sheet__inline-period mono">　{o.period.replace('-', ' – ')}</span>
+            {'　'}{o.summary}
+          </li>
+        ))}
+      </ul>
     </section>
 
     <section class="sheet__section">
@@ -110,23 +170,6 @@ const linkedProjects = projects
         </div>
         <p class="sheet__desc">{education.extra}</p>
       </div>
-    </section>
-
-    <section class="sheet__section">
-      <h2>个人项目与开源</h2>
-      <ul class="sheet__list">
-        {linkedProjects.map((item) => (
-          <li>
-            <b>{item.title}</b>：
-            {item.links.map((l, i) => (
-              <span>
-                {i > 0 && ' · '}
-                <a href={l.href} target="_blank" rel="noreferrer">{l.label}</a>
-              </span>
-            ))}
-          </li>
-        ))}
-      </ul>
     </section>
 
     <footer class="sheet__foot mono">

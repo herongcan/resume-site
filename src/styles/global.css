@@ -402,12 +402,16 @@
 
 .sheet__section { margin-top: 30px; }
 .sheet__section > h2 {
-  font-size: 13px; letter-spacing: 0.12em; color: var(--fg-mute);
-  padding-bottom: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--line);
+  font-size: 15px; letter-spacing: 0.02em; font-weight: 700; color: var(--fg);
+  padding: 2px 0 8px 10px; margin-bottom: 16px;
+  border-left: 3px solid var(--fg); border-bottom: 1px solid var(--line);
 }
 .sheet__list { display: grid; gap: 7px; }
 .sheet__list li { font-size: 13.5px; color: var(--fg-dim); padding-left: 15px; position: relative; line-height: 1.7; }
-.sheet__list li::before { content: ''; position: absolute; left: 0; top: 10px; width: 5px; height: 1px; background: var(--fg-mute); }
+.sheet__list li::before {
+  content: ''; position: absolute; left: 1px; top: 0.62em;
+  width: 4px; height: 4px; border-radius: 50%; background: var(--fg-mute);
+}
 .sheet__list b { color: var(--fg); font-weight: 600; }
 
 .sheet__skills { display: grid; gap: 7px; }
@@ -425,6 +429,19 @@
 .sheet__role-sm { font-size: 12.5px; font-weight: 400; color: var(--fg-dim); }
 .sheet__period { font-size: 12px; color: var(--fg-mute); white-space: nowrap; }
 .sheet__desc { font-size: 12.5px; color: var(--fg-mute); margin-bottom: 9px; }
+.sheet__field { font-size: 12.5px; color: var(--fg-dim); margin-bottom: 6px; line-height: 1.7; }
+.sheet__field b { color: var(--fg); font-weight: 600; }
+.sheet__stack {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11.5px; letter-spacing: 0.01em;
+}
+.sheet__stack--right { color: var(--fg-mute); text-align: right; }.sheet__links { font-size: 12px; color: var(--fg-mute); margin-top: 7px; }
+.sheet__links span { white-space: nowrap; }
+.sheet__links a { color: var(--accent); text-decoration: none; }
+.sheet__links a:hover { text-decoration: underline; }
+.sheet__inline-period { color: var(--fg-mute); font-size: 11.5px; }
+.sheet__value { font-size: 12.5px; color: var(--fg-mute); margin-top: 9px; line-height: 1.7; }
+.sheet__value .sheet__label { margin-right: 8px; font-size: 11px; }
 .sheet__foot {
   display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--line);
@@ -454,22 +471,41 @@
     --fg: #111; --fg-dim: #333; --fg-mute: #666;
     --accent: #a83f10; --accent-soft: #f5ece7; --shadow: none;
   }
-  body { font-size: 9.8pt; line-height: 1.52; background: #fff; }
+  body { font-size: 9.5pt; line-height: 1.5; background: #fff; }
   .nav, .site-foot, .resume-toolbar, .skip, .contact, .theme { display: none !important; }
   .wrap--resume { max-width: none; padding: 0; }
   .sheet { border: 0; border-radius: 0; padding: 0; margin: 0; box-shadow: none; background: #fff; }
   .sheet__head { flex-direction: row; align-items: flex-start; padding-bottom: 10px; }
   .sheet__contact { text-align: right; }
-  .sheet__section { margin-top: 11px; break-inside: auto; }
+  .sheet__section { margin-top: 12px; break-inside: auto; }
   .sheet__skill-row, .sheet__list li { break-inside: avoid; }
   .sheet__job { break-inside: auto; }
-  .sheet__job-top { break-after: avoid; }
-  .sheet__skill-row { grid-template-columns: 116px minmax(0, 1fr); gap: 10px; }
-  .sheet__section > h2 { margin-bottom: 8px; padding-bottom: 4px; }
-  .sheet__job { margin-bottom: 11px; }
-  .sheet__list { gap: 4px; }
-  .sheet__list li { line-height: 1.6; }
-  .sheet__intent { margin-top: 12px; }
+  .sheet__field, .sheet__desc { break-inside: avoid; }
+  .sheet__job-top { break-after: avoid; margin-bottom: 6px; }
+  .sheet__skill-row { grid-template-columns: 116px minmax(0, 1fr); gap: 9px; }
+  /* 板块标题：左侧粗竖条 + 大字号深色 + 下方通栏细线，制造视觉锚点 */
+  .sheet__section > h2 {
+    font-size: 10.6pt; letter-spacing: 0.02em; font-weight: 700; color: #111;
+    margin: 0 0 7px; padding: 1px 0 4px 9px;
+    border-left: 3px solid #111; border-bottom: 1px solid var(--line);
+  }
+  .sheet__job { margin-bottom: 8px; }
+  .sheet__list { gap: 2.5px; }
+  .sheet__list li { line-height: 1.52; }
+  .sheet__desc { margin-bottom: 3px; }
+  .sheet__field { font-size: 9.2pt; margin-bottom: 2px; line-height: 1.55; }
+  .sheet__intent { margin-top: 8px; }
+  .sheet__foot { display: none !important; }
+  .sheet__value { font-size: 9.1pt; margin-top: 2px; line-height: 1.55; }
+  .sheet__stack { font-size: 8.8pt; }
+  .sheet__links { font-size: 8.8pt; margin-top: 3px; }
+  .sheet__inline-period { font-size: 8.8pt; }
+  /* 打印走灰阶：去掉彩色标签块，改为加粗深色文字 */
+  .sheet__label {
+    background: none; padding: 0; margin-right: 5px;
+    font-size: 9.4pt; font-weight: 700; color: #111;
+  }
+  .sheet__role { color: var(--fg-mute); }
   a { color: inherit !important; text-decoration: none !important; }
   .bar { display: none; }
 }

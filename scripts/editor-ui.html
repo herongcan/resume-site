@@ -1,0 +1,770 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>文案编辑器 · resume-site</title>
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1b1e24;
+    --panel-2: #21252c;
+    --line: #2e343f;
+    --line-2: #3b424f;
+    --text: #e6e8ec;
+    --muted: #8b93a1;
+    --accent: #ffb454;
+    --ok: #4ade80;
+    --err: #f87171;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font: 13px/1.55 -apple-system, "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── 顶栏 ── */
+  header {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 14px;
+    padding: 9px 14px; background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .brand { font-weight: 600; letter-spacing: .2px; }
+  .brand small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .spacer { flex: 1; }
+  .status { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--err); }
+  .status.dirty { color: var(--accent); }
+
+  button {
+    font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line-2); border-radius: 6px;
+    padding: 5px 12px; cursor: pointer; transition: .14s;
+  }
+  button:hover { background: #2a2f38; border-color: #4a5361; }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: #3b2f1d; border-color: #7a5c2e; color: var(--accent); font-weight: 600;
+  }
+  button.primary:hover { background: #4a3a22; border-color: #9a7038; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding: 3px 8px; }
+  button.ghost:hover { background: var(--panel-2); color: var(--text); }
+  button.armed { border-color: var(--err); color: var(--err); background: transparent; }
+  .item__head .del { color: #a8756a; }
+  .item__head .del:hover { background: #3a2420; color: var(--err); }
+
+  /* ── 主区 ── */
+  main {
+    flex: 1; min-height: 0;
+    display: grid; grid-template-columns: 168px minmax(440px, 1fr) minmax(340px, .9fr);
+  }
+
+  /* 目录 */
+  aside {
+    border-right: 1px solid var(--line); background: var(--panel);
+    overflow-y: auto; padding: 10px 8px;
+  }
+  .toc__item {
+    display: block; width: 100%; text-align: left; background: none; border: none;
+    color: var(--muted); padding: 5px 9px; border-radius: 5px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px;
+  }
+  .toc__item:hover { background: var(--panel-2); color: var(--text); }
+  .toc__item.on { background: #2c313a; color: var(--accent); }
+
+  /* 表单 */
+  #form { overflow-y: auto; padding: 16px 20px 120px; }
+  .sec { margin-bottom: 26px; }
+  .sec__title {
+    margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 12px; font-weight: 600; color: var(--accent); letter-spacing: .4px;
+  }
+
+  .field { display: grid; grid-template-columns: 116px 1fr; gap: 8px 12px; padding: 4px 0; align-items: start; }
+  .field__key {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px;
+    color: var(--muted); padding-top: 6px; word-break: break-all;
+  }
+  .field__hint {
+    grid-column: 1 / -1; margin: 0 0 4px;
+    color: #c9974a; font-size: 11px; line-height: 1.55;
+    padding: 5px 8px; border-left: 2px solid #7a5c2e; background: #221d15; border-radius: 0 4px 4px 0;
+  }
+  .field--hinted > .field__key { color: #c9974a; }
+
+  input[type="text"], input[type="number"], textarea {
+    width: 100%; font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line-2); border-radius: 5px; padding: 5px 8px; outline: none;
+    transition: border-color .14s, background .14s; resize: vertical;
+  }
+  input:focus, textarea:focus { border-color: #c08a3e; background: #262b33; }
+  textarea { font-size: 12.5px; line-height: 1.65; }
+
+  .inline { display: flex; align-items: center; gap: 8px; padding-top: 5px; }
+  .hint { color: var(--muted); font-size: 11.5px; }
+
+  /* 嵌套分组 */
+  .group { display: flex; flex-direction: column; }
+  .group--nested {
+    border-left: 2px solid var(--line); padding-left: 12px; margin-left: 2px;
+  }
+  .group--nested .field { grid-template-columns: 132px 1fr; }
+
+  /* 对象数组卡片 */
+  .list { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+  .item {
+    border: 1px solid var(--line); border-radius: 8px; background: #191c21; overflow: hidden;
+  }
+  .item__head {
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+    background: var(--panel-2); border-bottom: 1px solid var(--line);
+  }
+  .item__no { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: var(--muted); }
+  .item__tag {
+    flex: 1; font-size: 12px; color: var(--text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .item__body { padding: 8px 12px; }
+  .list__bar { display: flex; gap: 8px; }
+
+  .preview { border-left: 1px solid var(--line); display: flex; flex-direction: column; background: #0f1114; }
+  .preview__bar {
+    flex: 0 0 auto; display: flex; align-items: center; gap: 8px;
+    padding: 5px 10px; border-bottom: 1px solid var(--line);
+    font-size: 11.5px; color: var(--muted);
+  }
+  .preview iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+
+  @media (max-width: 1180px) {
+    main { grid-template-columns: 148px 1fr; }
+    .preview { display: none; }
+  }
+
+  /* ── 导入弹窗 ── */
+  .mask {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(8, 10, 12, .72); backdrop-filter: blur(3px);
+    display: flex; align-items: center; justify-content: center; padding: 28px;
+  }
+  .mask[hidden] { display: none; }
+  .modal {
+    width: min(1080px, 100%); max-height: 100%; display: flex; flex-direction: column;
+    background: var(--bg); border: 1px solid var(--line-2); border-radius: 12px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .55); overflow: hidden;
+  }
+  .modal__head {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+    background: var(--panel); border-bottom: 1px solid var(--line);
+  }
+  .modal__title { font-weight: 600; }
+  .modal__title small { color: var(--muted); font-weight: 400; margin-left: 10px; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; }
+  .modal__toolbar {
+    display: flex; align-items: center; gap: 8px; padding: 8px 16px;
+    background: #171a1f; border-bottom: 1px solid var(--line);
+  }
+  .modal__body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 20px; }
+  .modal__foot {
+    display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+    background: var(--panel); border-top: 1px solid var(--line);
+  }
+  .modal__foot .primary:disabled { opacity: .38; cursor: not-allowed; }
+
+  .grp { margin-bottom: 20px; }
+  .grp__title {
+    margin: 0 0 8px; font-size: 11.5px; letter-spacing: .5px; color: var(--muted);
+    font-family: ui-monospace, Menlo, monospace; text-transform: uppercase;
+  }
+
+  .dif {
+    border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px;
+    background: #191c21; overflow: hidden;
+  }
+  .dif--conflict { border-color: #4a3a24; }
+  .dif--new { border-color: #26452e; }
+  .dif--entry { border-color: #23405c; }
+  .dif--onlyCurrent { opacity: .62; }
+
+  .dif__top {
+    display: flex; align-items: center; gap: 9px; padding: 7px 11px;
+    background: var(--panel-2); cursor: pointer;
+  }
+  .dif--onlyCurrent .dif__top { cursor: default; }
+  .dif__badge {
+    font-size: 10.5px; padding: 1px 7px; border-radius: 99px; white-space: nowrap;
+    font-family: ui-monospace, Menlo, monospace;
+  }
+  .dif--conflict .dif__badge { background: #3d2d17; color: #e0ae6a; }
+  .dif--new .dif__badge { background: #1d3a26; color: #7fd39a; }
+  .dif--entry .dif__badge { background: #1b3149; color: #7ab6e8; }
+  .dif--onlyCurrent .dif__badge { background: #2a2f38; color: var(--muted); }
+
+  .dif__path {
+    flex: 1; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px;
+    color: #c9d2e0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .dif__pick { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .dif__pick input { accent-color: #c08a3e; }
+
+  .dif__body { padding: 8px 11px 10px; display: flex; flex-direction: column; gap: 5px; }
+  .dif__row { display: flex; gap: 9px; font-size: 12px; line-height: 1.6; }
+  .dif__row b {
+    flex: 0 0 34px; font-weight: 500; font-size: 10.5px; text-align: right;
+    font-family: ui-monospace, Menlo, monospace; padding-top: 2px;
+  }
+  .dif__row--md b { color: #7fd39a; }
+  .dif__row--cur b { color: var(--muted); }
+  .dif__row span { flex: 1; word-break: break-word; }
+  .dif__row--cur span { color: var(--muted); }
+
+  body.dragging::after {
+    content: '松开导入 .md';
+    position: fixed; inset: 12px; z-index: 60; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    border: 2px dashed #c08a3e; border-radius: 14px;
+    background: rgba(20, 22, 26, .88); color: var(--accent);
+    font-size: 15px; letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">文案编辑器<small>src/data/resume.json</small></div>
+  <div class="spacer"></div>
+  <span id="status" class="status">加载中…</span>
+  <button class="ghost" id="reload">重新载入</button>
+  <button class="ghost" id="refresh">刷新预览</button>
+  <button id="importBtn">导入 md</button>
+  <button class="primary" id="save">保存 ⌘S</button>
+</header>
+
+<main>
+  <aside id="toc"></aside>
+  <section id="form"></section>
+  <section class="preview">
+    <div class="preview__bar">
+      <span>预览</span>
+      <span class="hint" id="pv-url"></span>
+    </div>
+    <iframe id="pv" src="__PREVIEW_URL__"></iframe>
+  </section>
+</main>
+
+<!-- 导入 md 弹窗 -->
+<div class="mask" id="importMask" hidden>
+  <div class="modal">
+    <div class="modal__head">
+      <span class="modal__title">导入 md<small id="importFile"></small></span>
+      <span class="spacer"></span>
+      <button class="ghost" id="importClose">关闭</button>
+    </div>
+    <div class="modal__toolbar">
+      <span id="importStats" class="status"></span>
+      <span class="spacer"></span>
+      <button class="ghost" id="selNew">只选新增</button>
+      <button class="ghost" id="selAll">全选</button>
+      <button class="ghost" id="selNone">全不选</button>
+    </div>
+    <div class="modal__body" id="importList"></div>
+    <div class="modal__foot">
+      <span class="hint" id="importHint"></span>
+      <span class="spacer"></span>
+      <button id="importCancel">取消</button>
+      <button class="primary" id="importApply" disabled>应用 0 项</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="filePicker" accept=".md,.markdown,.txt" hidden />
+
+<script>
+(() => {
+  'use strict';
+
+  const state = { data: null, dirty: false };
+  const $ = (id) => document.getElementById(id);
+  const formEl = $('form');
+  const tocEl = $('toc');
+  const statusEl = $('status');
+
+  const h = (tag, attrs, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k === 'html') n.innerHTML = v;
+      else if (k.startsWith('on') && typeof v === 'function') n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) if (kid !== null && kid !== undefined) n.append(kid);
+    return n;
+  };
+
+  const setStatus = (text, kind) => {
+    statusEl.textContent = text;
+    statusEl.className = 'status' + (kind ? ' ' + kind : '');
+  };
+
+  const markDirty = (msg) => {
+    state.dirty = true;
+    setStatus(msg || '● 有未保存修改', 'dirty');
+  };
+
+  /* 字段级提示：键是完整路径（如 profile.headline） */
+  const HINTS = {
+    'profile.headline': '⚠ 首页大标题读的是 headlineLines，不是这个字段；headlineLines 有值时此处被完全覆盖，两处要一起改',
+    'profile.headlineLines': '首页大标题的真实来源，数组每项一行；清空后才会回落到 headline',
+    'meta.source': '溯源标记：记录这版文案来自哪份简历文件，不渲染到页面',
+    'meta.version': '数据版本号，改完文案建议 +0.1 并同步 updatedAt',
+    'meta.updatedAt': '数据最后修改日期，不渲染到页面',
+  };
+
+  /* 按字段名兜底匹配（数组里的同名字段拿不到完整路径） */
+  const HINTS_BY_KEY = {
+    tier: 'core = 核心项目｜personal = 个人项目 / 开源｜minor = 其他项目。打印版据此分节，填错会导致该项目在 PDF 里消失',
+    featured: 'true 才会出现在首页「精选项目」；tier=minor 的填 false',
+  };
+
+  /* 两段式确认：不依赖 confirm()，Webview 里 confirm 可能被拦截 */
+  const armOrRun = (btn, label, run) => {
+    if (btn.dataset.armed === '1') {
+      btn.dataset.armed = '';
+      btn.classList.remove('armed');
+      run();
+      return;
+    }
+    const prev = btn.textContent;
+    btn.dataset.armed = '1';
+    btn.textContent = label;
+    btn.classList.add('armed');
+    setTimeout(() => {
+      if (!btn.isConnected) return;
+      btn.dataset.armed = '';
+      btn.textContent = prev;
+      btn.classList.remove('armed');
+    }, 3000);
+  };
+
+  const autoGrow = (ta) => {
+    const fit = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+    ta.addEventListener('input', fit);
+    requestAnimationFrame(fit);
+  };
+
+  const blankLike = (sample) => {
+    if (typeof sample === 'string') return '';
+    if (typeof sample === 'number') return 0;
+    if (typeof sample === 'boolean') return false;
+    if (Array.isArray(sample)) return [];
+    if (sample && typeof sample === 'object') {
+      return Object.fromEntries(Object.entries(sample).map(([k, v]) => [k, blankLike(v)]));
+    }
+    return '';
+  };
+
+  // 字符串数组 → 一个 textarea，每行一条
+  const buildStringList = (arr, assign) => {
+    const ta = h('textarea', { rows: Math.max(2, Math.min(14, arr.length + 1)), spellcheck: 'false' });
+    ta.value = arr.join('\n');
+    ta.addEventListener('input', () => {
+      assign(ta.value.split('\n').map((s) => s.trim()).filter((s) => s.length > 0));
+      markDirty();
+    });
+    autoGrow(ta);
+    return h('div', { class: 'list' }, ta, h('div', { class: 'hint', text: '每行一条，空行自动忽略' }));
+  };
+
+  const buildObjectList = (arr, assign, path) => {
+    const box = h('div', { class: 'list' });
+
+    const render = () => {
+      box.textContent = '';
+      arr.forEach((item, i) => {
+        const isObj = item && typeof item === 'object' && !Array.isArray(item);
+        const tagText = (isObj && (item.slug || item.title || item.group || item.name || item.label)) || `第 ${i + 1} 项`;
+        const head = h('div', { class: 'item__head' },
+          h('span', { class: 'item__no', text: '#' + (i + 1) }),
+          h('span', { class: 'item__tag', text: String(tagText) }),
+          h('button', {
+            class: 'ghost del', text: '删除',
+            onclick: (e) => armOrRun(e.currentTarget, '确认删除？', () => {
+              arr.splice(i, 1);
+              markDirty(`已删除第 ${i + 1} 项，⌘S 保存`);
+              render();
+            }),
+          })
+        );
+        const body = h('div', { class: 'item__body' },
+          isObj
+            ? buildObject(item, 1, '')
+            : buildValue(item, (nv) => { arr[i] = nv; }, 1, path)
+        );
+        box.append(h('div', { class: 'item' }, head, body));
+      });
+
+      const sample = arr[arr.length - 1];
+      box.append(h('div', { class: 'list__bar' },
+        h('button', {
+          text: '＋ 新增一项',
+          onclick: () => {
+            arr.push(sample ? blankLike(sample) : {});
+            markDirty(`已新增第 ${arr.length} 项，填完后 ⌘S 保存`);
+            render();
+          },
+        })
+      ));
+    };
+
+    render();
+    return box;
+  };
+
+  const buildArray = (arr, assign, path) => {
+    const allString = arr.every((v) => typeof v === 'string');
+    return allString ? buildStringList(arr, assign) : buildObjectList(arr, assign, path);
+  };
+
+  const buildObject = (obj, depth, path) => {
+    const box = h('div', { class: 'group' + (depth > 0 ? ' group--nested' : '') });
+    for (const [k, v] of Object.entries(obj)) {
+      const childPath = path ? `${path}.${k}` : k;
+      box.append(buildField(k, v, (nv) => { obj[k] = nv; }, depth, childPath));
+    }
+    return box;
+  };
+
+  const buildValue = (value, assign, depth, path) => {
+    if (typeof value === 'boolean') {
+      const cb = h('input', { type: 'checkbox' });
+      cb.checked = value;
+      const label = h('span', { class: 'hint', text: value ? 'true' : 'false' });
+      cb.addEventListener('change', () => {
+        assign(cb.checked);
+        label.textContent = cb.checked ? 'true' : 'false';
+        markDirty();
+      });
+      return h('div', { class: 'inline' }, cb, label);
+    }
+
+    if (typeof value === 'string' || typeof value === 'number') {
+      const isNumber = typeof value === 'number';
+      const isLong = !isNumber && (value.length > 60 || value.includes('\n'));
+      const input = isLong
+        ? h('textarea', { spellcheck: 'false' })
+        : h('input', { type: isNumber ? 'number' : 'text', spellcheck: 'false' });
+      input.value = String(value);
+      input.addEventListener('input', () => {
+        assign(isNumber ? Number(input.value) : input.value);
+        markDirty();
+      });
+      if (isLong) autoGrow(input);
+      return input;
+    }
+
+    if (Array.isArray(value)) return buildArray(value, assign, path);
+    if (value && typeof value === 'object') return buildObject(value, depth + 1, path);
+
+    return h('span', { class: 'hint', text: String(value) });
+  };
+
+  const buildField = (key, value, assign, depth, path) => {
+    const hint = HINTS[path] ?? HINTS_BY_KEY[key];
+    return h('div', { class: 'field' + (hint ? ' field--hinted' : '') },
+      h('label', { class: 'field__key', text: key }),
+      buildValue(value, assign, depth, path),
+      hint ? h('p', { class: 'field__hint', text: hint }) : null
+    );
+  };
+
+  const render = (silent) => {
+    formEl.textContent = '';
+    tocEl.textContent = '';
+
+    for (const key of Object.keys(state.data)) {
+      const value = state.data[key];
+      const sec = h('section', { class: 'sec', id: 'sec-' + key },
+        h('h2', { class: 'sec__title', text: key }),
+        buildValue(value, (nv) => { state.data[key] = nv; }, 1, key)
+      );
+      formEl.append(sec);
+
+      tocEl.append(h('button', {
+        class: 'toc__item', text: key,
+        onclick: (e) => {
+          sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          for (const b of tocEl.children) b.classList.remove('on');
+          e.currentTarget.classList.add('on');
+        },
+      }));
+    }
+
+    const n = Object.keys(state.data).length;
+    if (!silent) setStatus(n + ' 个顶层键 · 已载入');
+  };
+
+  const load = async () => {
+    setStatus('读取中…');
+    try {
+      const res = await fetch('/api/data');
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || res.statusText);
+      state.data = json.data;
+      state.dirty = false;
+      render();
+    } catch (err) {
+      setStatus('读取失败：' + err.message, 'err');
+    }
+  };
+
+  const save = async () => {
+    if (!state.data) return;
+    $('save').disabled = true;
+    setStatus('保存中…');
+    try {
+      const res = await fetch('/api/data', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(state.data),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || res.statusText);
+      state.dirty = false;
+      setStatus('✓ 已保存 ' + json.bytes + ' 字节 / ' + json.lines + ' 行 · ' + new Date().toLocaleTimeString('zh-CN'), 'ok');
+      setTimeout(refreshPreview, 400);
+    } catch (err) {
+      setStatus('保存失败：' + err.message, 'err');
+    } finally {
+      $('save').disabled = false;
+    }
+  };
+
+  const refreshPreview = () => {
+    const f = $('pv');
+    const base = f.dataset.base || f.src;
+    f.dataset.base = base;
+    const u = new URL(base);
+    u.searchParams.set('_r', Date.now());
+    f.src = u.toString();
+  };
+
+  $('save').addEventListener('click', save);
+  $('reload').addEventListener('click', (e) => {
+    if (!state.dirty) return load();
+    armOrRun(e.currentTarget, '放弃修改？', load);
+  });
+  $('refresh').addEventListener('click', refreshPreview);
+  $('pv-url').textContent = '__PREVIEW_URL__';
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+      e.preventDefault();
+      save();
+    }
+  });
+
+  window.addEventListener('beforeunload', (e) => {
+    if (state.dirty) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  /* ───────── 导入 md ───────── */
+  const imp = { list: [], chosen: new Set() };
+  const KIND_LABEL = { entry: '整条新增', new: '新增', conflict: '冲突', onlyCurrent: '站点独有' };
+  const KIND_ORDER = ['entry', 'new', 'conflict', 'onlyCurrent'];
+  const PICKABLE = new Set(['entry', 'new', 'conflict']);
+
+  const preview = (v) => {
+    if (v === undefined || v === null) return '（空）';
+    if (Array.isArray(v)) {
+      const names = v.map((x) =>
+        typeof x === 'string' ? x : (x && (x.title || x.label || x.name || x.group)) || '…'
+      );
+      return `${v.length} 项：${names.join(' / ')}`;
+    }
+    if (typeof v === 'object') return JSON.stringify(v).replace(/[{}"]/g, '').slice(0, 180);
+    return String(v);
+  };
+
+  const updateApplyBtn = () => {
+    const btn = $('importApply');
+    btn.disabled = imp.chosen.size === 0;
+    btn.textContent = `应用 ${imp.chosen.size} 项`;
+  };
+
+  const renderImport = () => {
+    const box = $('importList');
+    box.textContent = '';
+
+    for (const kind of KIND_ORDER) {
+      const bucket = imp.list.filter((i) => i.kind === kind);
+      if (!bucket.length) continue;
+
+      const byOrigin = new Map();
+      for (const it of bucket) {
+        if (!byOrigin.has(it.origin)) byOrigin.set(it.origin, []);
+        byOrigin.get(it.origin).push(it);
+      }
+
+      for (const [origin, list] of byOrigin) {
+        box.append(h('section', { class: 'grp' },
+          h('h3', { class: 'grp__title', text: `${origin} · ${KIND_LABEL[kind]} ${list.length}` })
+        ));
+
+        for (const it of list) {
+          const pickable = PICKABLE.has(it.kind);
+          let cb = null;
+
+          if (pickable) {
+            cb = h('input', { type: 'checkbox' });
+            cb.checked = imp.chosen.has(it._i);
+            cb.addEventListener('change', () => {
+              if (cb.checked) imp.chosen.add(it._i);
+              else imp.chosen.delete(it._i);
+              updateApplyBtn();
+            });
+          }
+
+          const rows = [];
+          if (it.kind !== 'onlyCurrent') {
+            rows.push(h('div', { class: 'dif__row dif__row--md' },
+              h('b', { text: 'md' }), h('span', { text: preview(it.md) })));
+          }
+          if (it.cur !== undefined) {
+            rows.push(h('div', { class: 'dif__row dif__row--cur' },
+              h('b', { text: it.kind === 'onlyCurrent' ? '保留' : '现在' }),
+              h('span', { text: preview(it.cur) })));
+          }
+
+          const top = h('div', {
+            class: 'dif__top',
+            onclick: (e) => {
+              if (!cb || e.target.closest('.dif__pick')) return;
+              cb.checked = !cb.checked;
+              cb.dispatchEvent(new Event('change'));
+            },
+          },
+            h('span', { class: 'dif__badge', text: KIND_LABEL[it.kind] }),
+            h('span', { class: 'dif__path', text: it.kind === 'entry' ? `${it.listName}[]  ${it.label}` : it.path }),
+            cb ? h('label', { class: 'dif__pick' }, cb, h('span', { text: '用 md' })) : null
+          );
+
+          box.append(h('div', { class: 'dif dif--' + it.kind }, top, h('div', { class: 'dif__body' }, rows)));
+        }
+      }
+    }
+  };
+
+  const showImport = (json) => {
+    imp.list = json.items.map((it, i) => ({ ...it, _i: i }));
+    imp.chosen = new Set();
+    for (const it of imp.list) {
+      if (it.kind === 'entry' || it.kind === 'new') imp.chosen.add(it._i);
+    }
+
+    $('importFile').textContent = json.filename;
+    $('importStats').textContent =
+      `整条新增 ${json.stats.entry} · 字段新增 ${json.stats.new} · 冲突 ${json.stats.conflict} · 站点独有 ${json.stats.onlyCurrent}`;
+    $('importHint').textContent = json.warnings?.length
+      ? '⚠ ' + json.warnings.join('；')
+      : '默认只勾选新增项；冲突项是站点改写过的文案，按需勾选';
+
+    $('importMask').hidden = false;
+    renderImport();
+    updateApplyBtn();
+  };
+
+  const closeImport = () => { $('importMask').hidden = true; };
+
+  const importFile = async (file) => {
+    if (!/\.(md|markdown|txt)$/i.test(file.name)) {
+      setStatus('只支持 .md / .markdown 文件', 'err');
+      return;
+    }
+    setStatus('解析中…');
+    try {
+      const markdown = await file.text();
+      const res = await fetch('/api/import', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ markdown, filename: file.name }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || res.statusText);
+      showImport(json);
+      setStatus(`已解析 ${file.name}，等待确认`);
+    } catch (err) {
+      setStatus('导入失败：' + err.message, 'err');
+    }
+  };
+
+  const applyImport = async () => {
+    const picked = imp.list.filter((i) => imp.chosen.has(i._i));
+    if (!picked.length) return;
+    try {
+      const res = await fetch('/api/apply-import', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ items: picked.map(({ kind, path, md, listName }) => ({ kind, path, md, listName })) }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || res.statusText);
+      state.data = json.data;
+      state.dirty = true;
+      closeImport();
+      render(true);
+      setStatus(`✓ 已应用 ${picked.length} 项（仅内存，⌘S 落盘）`, 'ok');
+    } catch (err) {
+      setStatus('应用失败：' + err.message, 'err');
+    }
+  };
+
+  $('importBtn').addEventListener('click', () => $('filePicker').click());
+  $('filePicker').addEventListener('change', async () => {
+    const f = $('filePicker').files?.[0];
+    if (f) await importFile(f);
+    $('filePicker').value = '';
+  });
+  $('importClose').addEventListener('click', closeImport);
+  $('importCancel').addEventListener('click', closeImport);
+  $('importApply').addEventListener('click', applyImport);
+
+  $('selNew').addEventListener('click', () => {
+    imp.chosen.clear();
+    for (const it of imp.list) if (it.kind === 'entry' || it.kind === 'new') imp.chosen.add(it._i);
+    renderImport();
+    updateApplyBtn();
+  });
+  $('selAll').addEventListener('click', () => {
+    for (const it of imp.list) if (PICKABLE.has(it.kind)) imp.chosen.add(it._i);
+    renderImport();
+    updateApplyBtn();
+  });
+  $('selNone').addEventListener('click', () => {
+    imp.chosen.clear();
+    renderImport();
+    updateApplyBtn();
+  });
+
+  // 拖拽导入
+  window.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    document.body.classList.add('dragging');
+  });
+  window.addEventListener('dragleave', (e) => {
+    if (e.relatedTarget === null) document.body.classList.remove('dragging');
+  });
+  window.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    document.body.classList.remove('dragging');
+    const f = e.dataTransfer?.files?.[0];
+    if (f) await importFile(f);
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
