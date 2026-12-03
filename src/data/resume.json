@@ -24,10 +24,11 @@
       "微服务架构",
       "全栈交付"
     ],
-    "expectRole": "高级 Java 后端工程师",
-    "expectCity": "深圳",
+    "expectRole": "",
+    "expectCity": "",
     "years": 8,
-    "location": "深圳",
+    "location": "",
+    "avatar": "",
     "email": "herc888888@gmail.com",
     "github": "github.com/herongcan",
     "phone": "13823727972",
@@ -255,7 +256,7 @@
       "highlights": [
         {
           "title": "任务运营",
-          "body": "负责催收任务生成、按逾期阶段/任务等级/人员负载自动分案、月初重分配、任务等级提升与流转记录。"
+          "body": "负责催收任务生成、按逾期阶段/任务等级/人员负载自动分案、月初重分、任务等级提升与流转记录。"
         },
         {
           "title": "触达治理",
@@ -275,7 +276,7 @@
     },
     {
       "slug": "cls-news",
-      "title": "财经快讯分析助手（cls-news）",
+      "title": "新闻分析智能助手（cls-news）",
       "tagline": "增量采集、瀑布流检索、LLM 分析到 CI 自动发布",
       "role": "个人项目",
       "period": "2026",

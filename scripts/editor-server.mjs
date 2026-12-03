@@ -6,25 +6,42 @@
  * 只绑定 127.0.0.1，不对外网暴露；无鉴权、无数据库、无攻击面。
  *
  * 接口：
- *   GET  /          单页表单
- *   GET  /api/data  读取当前 JSON
- *   POST /api/data  校验 → 备份 resume.json.bak → 写回
+ *   GET  /             单页表单
+ *   GET  /api/data     读取当前 JSON
+ *   POST /api/data     校验 → 备份 resume.json.bak → 写回
+ *   POST /api/avatar   上传头像（body 为图片二进制）→ 写入 public/avatar.<ext> → 回写 profile.avatar
  */
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, unlinkSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { parseResumeMd, diffResume, resolveTarget } from './lib/md-resume.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const JSON_PATH = path.join(ROOT, 'src/data/resume.json');
+const PUBLIC_DIR = path.join(ROOT, 'public');
 const UI_PATH = path.join(import.meta.dirname, 'editor-ui.html');
 
 const HOST = process.env.EDIT_HOST ?? '127.0.0.1';
 const PORT = Number(process.env.EDIT_PORT ?? 4399);
 const PREVIEW = process.env.PREVIEW_URL ?? 'http://localhost:4321/resume/';
 const MAX_BODY = 2 * 1024 * 1024;
+const MAX_AVATAR = 6 * 1024 * 1024;
 
 const readData = () => JSON.parse(readFileSync(JSON_PATH, 'utf8'));
+
+/** 只认文件头，不信任 content-type 与扩展名；顺带把格式定成白名单 */
+function sniffImage(buf) {
+  if (buf.length > 8 && buf[0] === 0x89 && buf.subarray(1, 4).toString('ascii') === 'PNG') return 'png';
+  if (buf.length > 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (
+    buf.length > 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'webp';
+  }
+  return '';
+}
 
 /** 新增条目补齐站点必需的字段，避免渲染出 undefined 路由 */
 function completeEntry(listName, md) {
@@ -59,7 +76,38 @@ function completeEntry(listName, md) {
 
 function send(res, status, payload, type = 'application/json; charset=utf-8') {
   res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
-  res.end(typeof payload === 'string' ? payload : JSON.stringify(payload));
+  res.end(typeof payload === 'string' || Buffer.isBuffer(payload) ? payload : JSON.stringify(payload));
+}
+
+const MIME = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+};
+
+/** public/ 下的静态文件（目前只有头像），带路径穿越防护 */
+function servePublic(url, res) {
+  let rel;
+  try {
+    rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+  } catch {
+    return false;
+  }
+  if (!rel || rel.includes('..') || rel.includes('\0')) return false;
+
+  const file = path.join(PUBLIC_DIR, rel);
+  if (!file.startsWith(PUBLIC_DIR + path.sep) || !existsSync(file)) return false;
+  if (!statSync(file).isFile()) return false;
+
+  res.writeHead(200, {
+    'content-type': MIME[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
+    'cache-control': 'no-store',
+  });
+  res.end(readFileSync(file));
+  return true;
 }
 
 const server = createServer(async (req, res) => {
@@ -72,6 +120,10 @@ const server = createServer(async (req, res) => {
     } catch (err) {
       return send(res, 500, { ok: false, error: `页面读取失败：${err.message}` });
     }
+  }
+
+  if (req.method === 'GET' && url.pathname !== '/' && !url.pathname.startsWith('/api/')) {
+    if (servePublic(url, res)) return;
   }
 
   if (url.pathname === '/api/data' && req.method === 'GET') {
@@ -177,6 +229,52 @@ const server = createServer(async (req, res) => {
       return send(res, 200, { ok: true, applied, skipped, data });
     } catch (err) {
       return send(res, 500, { ok: false, error: `应用失败：${err.message}` });
+    }
+  }
+
+  if (url.pathname === '/api/avatar' && req.method === 'POST') {
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_AVATAR) {
+        // 先回响应再掐断，否则客户端只看到连接被重置
+        send(res, 413, { ok: false, error: '图片超过 6MB，请先压缩再传' });
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    }
+
+    const buf = Buffer.concat(chunks);
+    if (!buf.length) return send(res, 400, { ok: false, error: '没有收到图片数据' });
+
+    const ext = sniffImage(buf);
+    if (!ext) return send(res, 415, { ok: false, error: '只支持 PNG / JPG / WebP 图片' });
+
+    try {
+      mkdirSync(PUBLIC_DIR, { recursive: true });
+      const avatar = `avatar.${ext}`;
+      const target = path.join(PUBLIC_DIR, avatar);
+      const replaced = existsSync(target);
+      writeFileSync(target, buf);
+
+      // 换格式时清掉旧扩展名，避免 public 里堆 avatar.png / avatar.jpg 两份
+      for (const other of ['png', 'jpg', 'webp']) {
+        if (other === ext) continue;
+        const stale = path.join(PUBLIC_DIR, `avatar.${other}`);
+        if (existsSync(stale)) unlinkSync(stale);
+      }
+
+      // 只用磁盘上的数据改一个字段，其余交给用户后续 ⌘S
+      const data = readData();
+      data.profile.avatar = avatar;
+      copyFileSync(JSON_PATH, `${JSON_PATH}.bak`);
+      writeFileSync(JSON_PATH, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+
+      return send(res, 200, { ok: true, avatar, bytes: buf.length, replaced });
+    } catch (err) {
+      return send(res, 500, { ok: false, error: `写入失败：${err.message}` });
     }
   }
 

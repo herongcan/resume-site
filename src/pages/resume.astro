@@ -1,7 +1,15 @@
 ---
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import Base from '../layouts/Base.astro';
 import { profile, education, advantages, skills, experiences, projects, minorProjects, links } from '../data/resume';
-import { url } from '../lib/paths';
+import { url, asset } from '../lib/paths';
+
+/** 头像：字段留空或 public 下找不到该文件时，整个 <img> 不渲染（不留空框） */
+const avatarField = (profile.avatar ?? '').trim();
+const avatarSrc = avatarField && existsSync(join(process.cwd(), 'public', avatarField))
+  ? asset(avatarField)
+  : '';
 
 /** 打印版按简历结构分三节：核心项目 / 个人项目 / 其他项目 */
 const coreProjects = projects.filter((p) => p.tier === 'core');
@@ -42,8 +50,13 @@ const shortHref = (h: string) =>
   <article class="sheet">
     <header class="sheet__head">
       <div class="sheet__id">
-        <h1>{profile.name}</h1>
-        <p class="sheet__role">{profile.subline}</p>
+        {avatarSrc && (
+          <img class="sheet__avatar" src={avatarSrc} alt={`${profile.name} 头像`} width="60" height="60" />
+        )}
+        <div class="sheet__id-text">
+          <h1>{profile.name}</h1>
+          <p class="sheet__role">{profile.subline}</p>
+        </div>
       </div>
       <ul class="sheet__contact mono">
         {contactLine.map((c) => <li>{c}</li>)}
@@ -51,10 +64,12 @@ const shortHref = (h: string) =>
       </ul>
     </header>
 
-    <p class="sheet__intent">
-      <span class="sheet__label">求职意向</span>
-      {intentLine}
-    </p>
+    {intentLine && (
+      <p class="sheet__intent">
+        <span class="sheet__label">求职意向</span>
+        {intentLine}
+      </p>
+    )}
 
     <section class="sheet__section">
       <h2>个人优势</h2>

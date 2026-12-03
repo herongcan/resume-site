@@ -34,7 +34,12 @@
   .brand { font-weight: 600; letter-spacing: .2px; }
   .brand small { color: var(--muted); font-weight: 400; margin-left: 8px; }
   .spacer { flex: 1; }
-  .status { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status {
+    color: var(--muted); font-variant-numeric: tabular-nums;
+    /* 窗口变窄时先压缩状态文字，别把按钮挤成两行 */
+    min-width: 0; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  header button { flex: 0 0 auto; white-space: nowrap; }
   .status.ok { color: var(--ok); }
   .status.err { color: var(--err); }
   .status.dirty { color: var(--accent); }
@@ -106,6 +111,15 @@
 
   .inline { display: flex; align-items: center; gap: 8px; padding-top: 5px; }
   .hint { color: var(--muted); font-size: 11.5px; }
+
+  /* 头像上传：路径输入 + 选择文件 + 缩略图 */
+  .avatar-ctl { display: grid; gap: 7px; }
+  .avatar-ctl__row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .avatar-ctl__thumb {
+    width: 40px; height: 40px; flex: none;
+    border-radius: 50%; object-fit: cover; object-position: center 30%;
+    border: 1px solid var(--line-2); background: var(--panel-2);
+  }
 
   /* 嵌套分组 */
   .group { display: flex; flex-direction: column; }
@@ -239,6 +253,7 @@
   <button class="ghost" id="reload">重新载入</button>
   <button class="ghost" id="refresh">刷新预览</button>
   <button id="importBtn">导入 md</button>
+  <button id="avatarBtn">上传头像</button>
   <button class="primary" id="save">保存 ⌘S</button>
 </header>
 
@@ -318,6 +333,11 @@
   const HINTS = {
     'profile.headline': '⚠ 首页大标题读的是 headlineLines，不是这个字段；headlineLines 有值时此处被完全覆盖，两处要一起改',
     'profile.headlineLines': '首页大标题的真实来源，数组每项一行；清空后才会回落到 headline',
+    'profile.expectRole': '求职意向那一行：与 expectCity 一起留空时，简历里整行不渲染（适合不在简历上写意向的情况）',
+    'profile.expectCity': '求职意向那一行：与 expectRole 一起留空时，简历里整行不渲染',
+    'profile.subline': '姓名下面那行简介，简历头部和首页都用它',
+    'profile.location': '联系方式行里的城市；留空则该项不显示，不会留孤立的分隔点',
+    'profile.avatar': '头像路径，相对 public/ 例：avatar.jpg。文件不存在或留空则整块不渲染，页头高度不变',
     'meta.source': '溯源标记：记录这版文案来自哪份简历文件，不渲染到页面',
     'meta.version': '数据版本号，改完文案建议 +0.1 并同步 updatedAt',
     'meta.updatedAt': '数据最后修改日期，不渲染到页面',
@@ -471,11 +491,96 @@
     return h('span', { class: 'hint', text: String(value) });
   };
 
+  /* 头像上传：字段内按钮与顶栏「上传头像」共用同一个隐藏 file input */
+  const avatarPicker = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: '' });
+  document.body.append(avatarPicker);
+
+  /** 上传成功后同步字段显示：字段可能在视口外，按 DOM 查找而不是持有引用 */
+  const syncAvatarDom = (v, prefix) => {
+    const ctl = document.querySelector('.avatar-ctl');
+    if (!ctl) return;
+    const p = String(v ?? '').trim();
+    const input = ctl.querySelector('input[type="text"]');
+    const thumb = ctl.querySelector('.avatar-ctl__thumb');
+    const note = ctl.querySelector('.hint');
+    if (input) input.value = p;
+    if (thumb) {
+      thumb.hidden = p === '';
+      if (p) thumb.src = '/' + p.replace(/^\/+/, '') + `?t=${Date.now()}`;
+    }
+    if (note) {
+      note.textContent = p ? `${prefix ? prefix + ' · ' : ''}当前 ${p}` : '未设置 → 简历页头不渲染头像';
+    }
+  };
+
+  const uploadAvatar = async (file) => {
+    if (!file) return null;
+    if (file.size > 6 * 1024 * 1024) return { ok: false, error: '图片超过 6MB，请先压缩' };
+
+    const res = await fetch('/api/avatar', {
+      method: 'POST',
+      headers: { 'content-type': file.type || 'application/octet-stream' },
+      body: file,
+    });
+    const json = await res.json();
+    if (!res.ok || !json.ok) throw new Error(json.error || res.statusText);
+
+    if (state.data && state.data.profile) state.data.profile.avatar = json.avatar;
+    state.dirty = true;
+    syncAvatarDom(json.avatar, `已上传 ${Math.round(json.bytes / 1024)} KB`);
+    markDirty(`已写入 public/${json.avatar}（${Math.round(json.bytes / 1024)} KB），其余修改记得 ⌘S`);
+    setTimeout(() => refreshPreview(), 500);
+    return json;
+  };
+
+  avatarPicker.addEventListener('change', async () => {
+    const file = avatarPicker.files && avatarPicker.files[0];
+    avatarPicker.value = '';
+    if (!file) return;
+    try {
+      const r = await uploadAvatar(file);
+      if (r && r.ok === false) setStatus(r.error, 'err');
+    } catch (err) {
+      setStatus('头像上传失败：' + err.message, 'err');
+    }
+  });
+
+  const buildAvatarField = (value, assign) => {
+    const input = h('input', { type: 'text', spellcheck: 'false' });
+    input.value = String(value ?? '');
+    input.addEventListener('input', () => {
+      assign(input.value);
+      markDirty();
+    });
+
+    const thumb = h('img', { class: 'avatar-ctl__thumb', alt: '当前头像' });
+    const note = h('span', { class: 'hint' });
+    const btn = h('button', { class: 'ghost', type: 'button', text: '选择图片上传' });
+
+    const paint = (v) => {
+      const p = String(v ?? '').trim();
+      thumb.hidden = p === '';
+      if (p) thumb.src = '/' + p.replace(/^\/+/, '');
+      note.textContent = p ? `当前 ${p}` : '未设置 → 简历页头不渲染头像';
+    };
+
+    btn.addEventListener('click', () => avatarPicker.click());
+
+    paint(value);
+    return h('div', { class: 'avatar-ctl' },
+      input,
+      h('div', { class: 'avatar-ctl__row' }, btn, thumb, note)
+    );
+  };
+
   const buildField = (key, value, assign, depth, path) => {
     const hint = HINTS[path] ?? HINTS_BY_KEY[key];
+    const control = path === 'profile.avatar'
+      ? buildAvatarField(value, assign)
+      : buildValue(value, assign, depth, path);
     return h('div', { class: 'field' + (hint ? ' field--hinted' : '') },
       h('label', { class: 'field__key', text: key }),
-      buildValue(value, assign, depth, path),
+      control,
       hint ? h('p', { class: 'field__hint', text: hint }) : null
     );
   };
@@ -722,6 +827,7 @@
   };
 
   $('importBtn').addEventListener('click', () => $('filePicker').click());
+  $('avatarBtn').addEventListener('click', () => avatarPicker.click());
   $('filePicker').addEventListener('change', async () => {
     const f = $('filePicker').files?.[0];
     if (f) await importFile(f);
