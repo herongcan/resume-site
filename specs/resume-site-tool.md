@@ -1,6 +1,6 @@
 # 简历站与在线文案编辑器
 
-当前版本 v2。适用范围：基于本仓库给朋友同事自定义个人简历站——管理员手动开号，用户登录网页改简历并手动发布到独立子路径；同时保留本地单用户开发工作流。
+当前版本 v3。适用范围：基于本仓库给朋友同事自定义个人简历站——管理员手动开号，用户登录网页改简历并手动发布到独立子路径；同时保留本地单用户开发工作流。
 
 ## 已接受的规则
 
@@ -11,6 +11,7 @@
 - R-05 多用户账号与隔离：管理员用 `scripts/add-user.mjs <id>` 开号，随机口令只显示一次，`users.json` 只存 salt + sha256(salt:口令)；id 限 `^[a-z0-9-]{2,32}$`。登录签 `rt_session=<id>.<hmac>` cookie（HttpOnly/SameSite=Lax），服务端按 cookie 身份定位数据目录，忽略前端传入的 id 参数。未登录访问 API 返回 401。
 - R-06 发布：登录用户点「发布站点」，先保存未提交改动，再由全局串行队列构建；按 `BASE_PATH=/u/<id>` 输出到 `DATA_ROOT/sites/<id>/`，对外 `https://resume.herongcan.icu/u/<id>/`。构建失败保留旧站点，成功才原子切换并记 `publishedAt`。队列保证同一时刻只跑一个构建（服务器 1.8G 内存）。
 - R-07 部署形态：域名 `resume.herongcan.icu` 已备案、HTTPS 证书就位；Nginx 在原有简历站配置上新增 `/edit/` 反代到 127.0.0.1:4399（读超时 180s）和 `/u/` 静态到 `sites/`，原主站配置不变。systemd 单元 `resume-tool` 常驻编辑器并开机自启；服务器 Node 22.23.4 装在 `/opt/node22`（Astro 需 ≥22.12）。
+- R-08 实时预览：编辑器预览地址为 `/u/<id>/preview/`，与正式站 `/u/<id>/` 分离，走既有 Nginx `/u/` alias，无需新增路由。多用户模式保存成功后服务端异步入队重建预览（fire-and-forget），构建到 `sites/<id>/preview/`、`BASE_PATH=/u/<id>/preview`；连续保存以脏标记合并为一轮。预览与发布共用同一串行队列，不并发、峰值内存不叠加；发布原子切换时保留既有 `preview/` 子目录避免预览 404。新增 `GET /api/preview/status`（`seq`/`building`/`url`，需登录）与 `POST /api/preview`（手动重建、等待完成），客户端保存后轮询 `seq` 递增则带 `?v=` 刷新 iframe；预览构建失败不影响保存与正式站。单用户模式不触发预览构建。
 - 范围外：自助注册、自定义域名、多人协作、在线 Markdown 写作、账号找回。
 
 ## 验收
@@ -28,5 +29,11 @@
 | AC-10 | 发布站点 | 构建到 `/u/<id>/`，页面含 base 前缀、显示新内容 | 本地假构建 + 服务器真机构建，8 页、base 正确 |
 | AC-11 | 并发发布与失败 | 串行执行；失败保留旧站点 | 日志无 `start,start` 相邻；失败 500 且旧文件未覆盖 |
 | AC-13 | 服务器部署 | `nginx -t` 通过、服务自启、只监听内网 | 2026-12-18 服务器实测，主站未受影响 |
+| AC-15 | 保存后自动刷新预览 | 预览地址 `/u/<id>/preview/`；保存后 seq 递增、预览页含新内容 | 本地 seq 0→1、真实构建 base 正确；服务器 testuser 预览页 200（29731B） |
+| AC-16 | 连续保存合并与串行 | 多次保存合并构建；日志无相邻 start | 3 次保存合并为 2 轮，start→end 交替无相邻 start |
+| AC-17 | 预览失败隔离 | 预览失败不影响正式站，保存仍 200 | 手动预览 500 时正式站未被覆盖、保存 200 |
+| AC-18 | 预览状态接口与鉴权 | 登录返回 seq/building，未登录 401 | 本地与服务器实测均通过 |
+| AC-19 | 发布保留预览 | 发布后 `/u/<id>/preview/` 仍可访问 | 本地 preview 内容不变；服务器发布后预览页 200 |
+| AC-20 | 回归 | 单用户、编辑能力、打印版、隔离不退化 | tsc + build + CHG-002 8/8 + 单用户保存不触发预览 |
 
-复现命令或步骤：本地 `npm run dev` + `npm run edit`；多用户端到端 `node scripts/test-chg002.mjs`（8/8）；服务器 `https://resume.herongcan.icu/edit/` 登录后发布，访问 `/u/<id>/`。打印验证用本地 http 服务 8799 + CDP `Page.printToPDF`。
+复现命令或步骤：本地 `npm run dev` + `npm run edit`；多用户端到端 `node scripts/test-chg002.mjs`（8/8）、`node scripts/test-chg003.mjs`（7/7）；服务器 `https://resume.herongcan.icu/edit/` 登录后发布，访问 `/u/<id>/`。打印验证用本地 http 服务 8799 + CDP `Page.printToPDF`。
