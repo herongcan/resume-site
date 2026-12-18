@@ -13,9 +13,9 @@
  */
 import { createServer } from 'node:http';
 import { createHash, createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, unlinkSync, statSync, renameSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, unlinkSync, statSync, renameSync, rmSync, readdirSync } from 'node:fs';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { parseResumeMd, diffResume, resolveTarget } from './lib/md-resume.mjs';
 
@@ -36,6 +36,18 @@ const AUTH_SECRET = process.env.AUTH_SECRET ?? randomBytes(24).toString('hex');
 const SITE_BASE_URL = process.env.SITE_BASE_URL ?? `http://${HOST}:${PORT}`;
 const PUBLISH_CMD = process.env.PUBLISH_CMD ?? `${process.execPath} ${path.join(import.meta.dirname, 'publish-build.mjs')}`;
 const ID_RE = /^[a-z0-9-]{2,32}$/;
+
+// ── CHG-004 预览模式 ──
+// build（默认，向后兼容）：每次保存跑完整 astro build 到 /u/<id>/preview/，慢但各用户隔离。
+// dev：单实例常驻 astro dev server，保存时把当前用户数据同步到共享 resume.json 触发 HMR，秒级。
+//      代价：所有会话共享同一份预览数据，最后保存的人决定预览内容（个人工具可接受）。
+const PREVIEW_MODE = process.env.PREVIEW_MODE === 'dev' ? 'dev' : 'build';
+const DEV_HOST = process.env.DEV_HOST ?? '127.0.0.1';
+const DEV_PORT = Number(process.env.DEV_PORT ?? 4321);
+const DEV_BASE = process.env.DEV_BASE ?? '/preview';
+const DEV_URL = `${SITE_BASE_URL}${DEV_BASE}/resume/`;
+// 可替换 dev server 启动命令（测试注入假进程用），默认真实 astro dev
+const DEV_CMD = process.env.DEV_CMD;
 
 const users = () => (existsSync(USERS_DB) ? JSON.parse(readFileSync(USERS_DB, 'utf8')) : {});
 const userDir = (id) => path.join(DATA_ROOT, 'users', id);
@@ -152,6 +164,52 @@ function servePublic(url, res, id) {
   res.end(readFileSync(file));
   return true;
 }
+
+// ── CHG-004 dev 预览：单实例常驻 astro dev，保存时切数据源触发 HMR ──
+const SHARED_DATA = path.join(ROOT, 'src/data/resume.json');
+const SHARED_PUBLIC = path.join(ROOT, 'public');
+let devChild = null;
+
+/** 把某个用户的数据与头像同步到 dev server 读取的共享源（同步，毫秒级） */
+function syncDevSource(id) {
+  copyFileSync(dataPath(id), SHARED_DATA);
+  try {
+    mkdirSync(SHARED_PUBLIC, { recursive: true });
+    const from = publicDir(id);
+    if (existsSync(from)) {
+      for (const f of readdirSync(from)) {
+        if (/^avatar\.(png|jpg|webp)$/.test(f)) copyFileSync(path.join(from, f), path.join(SHARED_PUBLIC, f));
+      }
+    }
+  } catch {}
+}
+
+/** 懒启动 dev server：dev 模式且首次保存/手动触达时才拉起，单实例复用 */
+function ensureDevServer() {
+  if (devChild || PREVIEW_MODE !== 'dev') return;
+  const bin = path.join(ROOT, 'node_modules/astro/bin/astro.mjs');
+  const [cmd, ...args] = DEV_CMD
+    ? DEV_CMD.split(/\s+/)
+    : [process.execPath, bin, 'dev', '--host', DEV_HOST, '--port', String(DEV_PORT)];
+  devChild = spawn(cmd, args, {
+    cwd: ROOT,
+    env: { ...process.env, BASE_PATH: DEV_BASE, SITE_URL: SITE_BASE_URL },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  devChild.stdout.on('data', (d) => process.stdout.write(`[dev] ${d}`));
+  devChild.stderr.on('data', (d) => process.stderr.write(`[dev] ${d}`));
+  devChild.on('exit', (code) => {
+    devChild = null;
+    if (code) console.error(`[dev] dev server 异常退出（${code}），下次保存会重启`);
+  });
+}
+
+function stopDevServer() {
+  if (devChild) { try { devChild.kill('SIGTERM'); } catch {} devChild = null; }
+}
+process.on('exit', stopDevServer);
+process.on('SIGINT', () => { stopDevServer(); process.exit(0); });
+process.on('SIGTERM', () => { stopDevServer(); process.exit(0); });
 
 // ── CHG-002 发布队列：串行执行，失败保留旧版本 ──
 const execFileAsync = promisify(execFile);
@@ -349,7 +407,7 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
     try {
-      const preview = MULTI ? `${SITE_BASE_URL}/u/${id}/preview/` : PREVIEW;
+      const preview = !MULTI ? PREVIEW : (PREVIEW_MODE === 'dev' ? DEV_URL : `${SITE_BASE_URL}/u/${id}/preview/`);
       const html = readFileSync(UI_PATH, 'utf8').replaceAll('__PREVIEW_URL__', preview);
       return send(res, 200, html, 'text/html; charset=utf-8');
     } catch (err) {
@@ -507,6 +565,13 @@ const server = createServer(async (req, res) => {
       copyFileSync(dataPath(id), `${dataPath(id)}.bak`);
       writeFileSync(dataPath(id), `${JSON.stringify(data, null, 2)}\n`, 'utf8');
 
+      // dev 模式：头像与数据即时同步到共享源，HMR 刷新预览
+      if (MULTI && PREVIEW_MODE === 'dev') {
+        syncDevSource(id);
+        ensureDevServer();
+        previewState(id).seq += 1;
+      }
+
       return send(res, 200, { ok: true, avatar, bytes: buf.length, replaced, rev: fileRev(id) });
     } catch (err) {
       return send(res, 500, { ok: false, error: `写入失败：${err.message}` });
@@ -568,8 +633,18 @@ const server = createServer(async (req, res) => {
       copyFileSync(dataPath(id), `${dataPath(id)}.bak`);
       writeFileSync(dataPath(id), text, 'utf8');
 
-      // CHG-003：多用户模式保存后异步排队重建预览（fire-and-forget），单用户模式不触发
-      if (MULTI) enqueuePreview(id).catch(() => {});
+      // CHG-003/004：dev 模式保存即同步数据源触发 HMR（秒级）；
+      // build 模式异步排队重建预览（fire-and-forget）。单用户模式不触发。
+      if (MULTI) {
+        if (PREVIEW_MODE === 'dev') {
+          syncDevSource(id);
+          ensureDevServer();
+          const st = previewState(id);
+          st.seq += 1;
+        } else {
+          enqueuePreview(id).catch(() => {});
+        }
+      }
 
       return send(res, 200, {
         ok: true,
@@ -596,11 +671,13 @@ const server = createServer(async (req, res) => {
   // ── CHG-003 预览状态：保存后客户端轮询 seq 变化决定是否刷新 iframe ──
   if (url.pathname === '/api/preview/status' && req.method === 'GET') {
     const st = previewState(id);
+    const url = PREVIEW_MODE === 'dev' ? DEV_URL : `${SITE_BASE_URL}/u/${id}/preview/`;
     return send(res, 200, {
       ok: true,
+      mode: PREVIEW_MODE,
       seq: st.seq,
       building: st.building,
-      url: `${SITE_BASE_URL}/u/${id}/preview/`,
+      url,
       ...(st.lastError ? { error: st.lastError } : {}),
     });
   }
@@ -608,10 +685,17 @@ const server = createServer(async (req, res) => {
   // ── CHG-003 手动重建预览：等待构建完成再返回 ──
   if (url.pathname === '/api/preview' && req.method === 'POST') {
     if (!MULTI) return send(res, 400, { ok: false, error: '单用户模式无需预览构建' });
+    if (PREVIEW_MODE === 'dev') {
+      syncDevSource(id);
+      ensureDevServer();
+      const st = previewState(id);
+      st.seq += 1;
+      return send(res, 200, { ok: true, mode: 'dev', seq: st.seq, url: DEV_URL });
+    }
     try {
       await enqueuePreview(id);
       const st = previewState(id);
-      return send(res, 200, { ok: true, seq: st.seq, url: `${SITE_BASE_URL}/u/${id}/preview/`, ...(st.lastError ? { error: st.lastError } : {}) });
+      return send(res, 200, { ok: true, mode: 'build', seq: st.seq, url: `${SITE_BASE_URL}/u/${id}/preview/`, ...(st.lastError ? { error: st.lastError } : {}) });
     } catch (err) {
       return send(res, 500, { ok: false, error: `预览构建失败：${err.message}` });
     }
@@ -637,6 +721,7 @@ server.listen(PORT, HOST, () => {
   站点根目录   ${path.join(DATA_ROOT, 'sites')}
   会话签名     HMAC-SHA256(AUTH_SECRET)
 
+  预览模式     ${PREVIEW_MODE === 'dev' ? 'dev（单实例 HMR，保存即刷新，各会话共享预览数据）' : 'build（每次保存重建，用户隔离）'}
   登录后可编辑、发布到 /u/<id>/；Ctrl+C 退出。
 `);
   } else {

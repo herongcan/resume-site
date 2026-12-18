@@ -1023,16 +1023,40 @@
     }
   };
 
+  // 记住 iframe 当前滚动位置，刷新后恢复（同源可读；跨域时静默跳过）
+  let previewScrollY = 0;
+  const capturePreviewScroll = () => {
+    const f = $('pv');
+    try { previewScrollY = f.contentWindow.scrollY || 0; } catch { previewScrollY = 0; }
+  };
+  const restorePreviewScroll = () => {
+    const y = previewScrollY;
+    if (!y) return;
+    const f = $('pv');
+    const apply = () => { try { f.contentWindow.scrollTo(0, y); } catch {} };
+    apply();
+    requestAnimationFrame(apply);
+    setTimeout(apply, 160);
+  };
+  $('pv').addEventListener('load', restorePreviewScroll);
+
   const refreshPreview = () => {
     const f = $('pv');
-    const base = f.dataset.base || f.src;
+    capturePreviewScroll();
+    // 用 iframe 当前真实地址，保留用户正在看的页面；dataset.base 只是初始兜底
+    let base = f.dataset.base || f.src;
+    try {
+      const href = f.contentWindow && f.contentWindow.location.href;
+      if (href && href !== 'about:blank') base = href;
+    } catch {}
     f.dataset.base = base;
-    const u = new URL(base);
+    const u = new URL(base, location.href);
     u.searchParams.set('_r', Date.now());
     f.src = u.toString();
   };
 
-  // CHG-003：保存后轮询预览构建进度，seq 递增则刷新 iframe；服务端不可用时安静退化为手动刷新
+  // CHG-003/004：保存后轮询预览状态。dev 模式数据即时生效，延时刷新一次；
+  // build 模式等 seq 递增再刷新；服务端不可用时安静退化为手动刷新。
   let previewWatchSeq = null;
   let previewWatchTimer = null;
   const watchPreview = () => {
@@ -1043,6 +1067,14 @@
         const r = await fetch('api/preview/status');
         if (!r.ok) return;
         const st = await r.json();
+        // dev 模式：服务端同步数据无构建，短暂延时让 HMR/落盘生效后刷新一次即可
+        if (st.mode === 'dev') {
+          setTimeout(() => {
+            refreshPreview();
+            setStatus('✓ 预览已更新 · ' + new Date().toLocaleTimeString('zh-CN'), 'ok');
+          }, 350);
+          return;
+        }
         if (previewWatchSeq === null) previewWatchSeq = st.seq;
         if (st.seq > previewWatchSeq) {
           previewWatchSeq = st.seq;
