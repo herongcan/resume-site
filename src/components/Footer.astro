@@ -1,6 +1,6 @@
 ---
 import { profile, links } from '../data/resume';
-import { url } from '../lib/paths';
+import { url, asset } from '../lib/paths';
 
 const year = new Date().getFullYear();
 ---
@@ -15,5 +15,23 @@ const year = new Date().getFullYear();
     <a href={url('/projects')}>项目</a>
     <a href={links.github} target="_blank" rel="noreferrer">GitHub</a>
     <a href={`mailto:${profile.email}`}>邮箱</a>
+  </div>
+
+  <!--
+    备案号：工信部要求首页底部展示 ICP 备案号并链接查询系统；公安备案号同理。
+    ICP 号尾部的 -1 是网站序号（粤ICP备2026197923号 是主体号），两个都要挂。
+    公安号后面那串数字是官方查询页的 code，缺了只会打开空白页。
+  -->
+  <div class="site-foot__beian">
+    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noreferrer">粤ICP备2026197923号-1</a>
+    <a
+      class="site-foot__gongan"
+      href="https://beian.mps.gov.cn/#/query/webSearch?code=44030002020833"
+      target="_blank"
+      rel="noreferrer"
+    >
+      <img src={asset('beian-gongan.png')} alt="" width="13" height="14" />
+      <span>粤公网安备44030002020833号</span>
+    </a>
   </div>
 </footer>

@@ -139,5 +139,58 @@ const jsonLd = {
         }
       })();
     </script>
+
+    {import.meta.env.DEV && (
+      <script is:inline>
+        /* 仅开发环境（编辑器右侧预览）：保存数据时 Astro 会整页热重载，记住并恢复滚动位置，避免跳回顶部 */
+        (function () {
+          var KEY = '__resume_preview_scroll__';
+          var path = location.pathname;
+          var restore = null;
+          try {
+            var saved = JSON.parse(sessionStorage.getItem(KEY) || 'null');
+            /* 只恢复 15 秒内的同路径记录，避免隔了很久打开旧页面也莫名跳位置 */
+            if (saved && saved.path === path && Date.now() - saved.at < 15000 && saved.y > 0) restore = saved.y;
+          } catch (e) {}
+
+          function save() {
+            try {
+              sessionStorage.setItem(KEY, JSON.stringify({ path: path, y: window.scrollY, at: Date.now() }));
+            } catch (e) {}
+          }
+
+          var tick = 0;
+          window.addEventListener(
+            'scroll',
+            function () {
+              if (tick) return;
+              tick = requestAnimationFrame(function () {
+                tick = 0;
+                save();
+              });
+            },
+            { passive: true }
+          );
+          window.addEventListener('pagehide', save);
+          window.addEventListener('beforeunload', save);
+
+          if (restore != null) {
+            var root = document.documentElement;
+            var apply = function () {
+              /* 站点全局 html { scroll-behavior: smooth }，恢复时临时关掉，避免从顶部慢慢滚下来 */
+              var prev = root.style.scrollBehavior;
+              root.style.scrollBehavior = 'auto';
+              window.scrollTo(0, restore);
+              root.style.scrollBehavior = prev;
+            };
+            apply();
+            requestAnimationFrame(apply);
+            window.addEventListener('load', function () {
+              if (Math.abs(window.scrollY - restore) > 1) apply();
+            });
+          }
+        })();
+      </script>
+    )}
   </body>
 </html>

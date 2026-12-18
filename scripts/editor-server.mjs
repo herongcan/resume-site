@@ -12,13 +12,14 @@
  *   POST /api/avatar   上传头像（body 为图片二进制）→ 写入 public/avatar.<ext> → 回写 profile.avatar
  */
 import { createServer } from 'node:http';
-import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, unlinkSync, statSync } from 'node:fs';
+import { createHash, createHmac, timingSafeEqual, randomBytes } from 'node:crypto';
+import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync, unlinkSync, statSync, renameSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { parseResumeMd, diffResume, resolveTarget } from './lib/md-resume.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const JSON_PATH = path.join(ROOT, 'src/data/resume.json');
-const PUBLIC_DIR = path.join(ROOT, 'public');
 const UI_PATH = path.join(import.meta.dirname, 'editor-ui.html');
 
 const HOST = process.env.EDIT_HOST ?? '127.0.0.1';
@@ -27,7 +28,48 @@ const PREVIEW = process.env.PREVIEW_URL ?? 'http://localhost:4321/resume/';
 const MAX_BODY = 2 * 1024 * 1024;
 const MAX_AVATAR = 6 * 1024 * 1024;
 
-const readData = () => JSON.parse(readFileSync(JSON_PATH, 'utf8'));
+// ── CHG-002 多用户模式：MULTI_USER=1 时按会话隔离数据目录 ──
+const MULTI = process.env.MULTI_USER === '1';
+const DATA_ROOT = process.env.DATA_ROOT ?? path.join(ROOT, '.resume-tool');
+const USERS_DB = path.join(DATA_ROOT, 'users.json');
+const AUTH_SECRET = process.env.AUTH_SECRET ?? randomBytes(24).toString('hex');
+const SITE_BASE_URL = process.env.SITE_BASE_URL ?? `http://${HOST}:${PORT}`;
+const PUBLISH_CMD = process.env.PUBLISH_CMD ?? `${process.execPath} ${path.join(import.meta.dirname, 'publish-build.mjs')}`;
+const ID_RE = /^[a-z0-9-]{2,32}$/;
+
+const users = () => (existsSync(USERS_DB) ? JSON.parse(readFileSync(USERS_DB, 'utf8')) : {});
+const userDir = (id) => path.join(DATA_ROOT, 'users', id);
+const dataPath = (id) => (MULTI ? path.join(userDir(id), 'resume.json') : path.join(ROOT, 'src/data/resume.json'));
+const publicDir = (id) => (MULTI ? path.join(userDir(id), 'public') : path.join(ROOT, 'public'));
+const siteDir = (id) => path.join(DATA_ROOT, 'sites', id);
+
+/** HMAC 签名的会话 cookie：rt_session=<id>.<sig> */
+function signSession(id) {
+  return `${id}.${createHmac('sha256', AUTH_SECRET).update(id).digest('base64url')}`;
+}
+function readSession(req) {
+  const raw = String(req.headers.cookie ?? '')
+    .split(';')
+    .map((s) => s.trim())
+    .find((s) => s.startsWith('rt_session='));
+  if (!raw) return null;
+  const token = raw.slice('rt_session='.length);
+  const dot = token.lastIndexOf('.');
+  if (dot < 1) return null;
+  const id = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  if (!ID_RE.test(id)) return null;
+  const expect = createHmac('sha256', AUTH_SECRET).update(id).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expect);
+  return a.length === b.length && timingSafeEqual(a, b) ? id : null;
+}
+/** 当前请求的身份：单用户模式恒为 anonymous；多用户模式需有效 cookie，否则 null */
+const identity = (req) => (MULTI ? readSession(req) : 'anonymous');
+
+const readData = (id) => JSON.parse(readFileSync(dataPath(id), 'utf8'));
+/** 文件内容指纹：页面保存时带上打开时的指纹，磁盘已变则拒绝，防止旧页面覆盖新内容 */
+const fileRev = (id) => createHash('sha256').update(readFileSync(dataPath(id))).digest('hex').slice(0, 16);
 
 /** 只认文件头，不信任 content-type 与扩展名；顺带把格式定成白名单 */
 function sniffImage(buf) {
@@ -89,7 +131,7 @@ const MIME = {
 };
 
 /** public/ 下的静态文件（目前只有头像），带路径穿越防护 */
-function servePublic(url, res) {
+function servePublic(url, res, id) {
   let rel;
   try {
     rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
@@ -98,8 +140,9 @@ function servePublic(url, res) {
   }
   if (!rel || rel.includes('..') || rel.includes('\0')) return false;
 
-  const file = path.join(PUBLIC_DIR, rel);
-  if (!file.startsWith(PUBLIC_DIR + path.sep) || !existsSync(file)) return false;
+  const dir = publicDir(id);
+  const file = path.join(dir, rel);
+  if (!file.startsWith(dir + path.sep) || !existsSync(file)) return false;
   if (!statSync(file).isFile()) return false;
 
   res.writeHead(200, {
@@ -110,12 +153,121 @@ function servePublic(url, res) {
   return true;
 }
 
+// ── CHG-002 发布队列：串行执行，失败保留旧版本 ──
+const execFileAsync = promisify(execFile);
+let publishTail = Promise.resolve();
+function enqueuePublish(id) {
+  const job = publishTail.then(() => runPublish(id), () => runPublish(id));
+  publishTail = job.catch(() => {});
+  return job;
+}
+async function runPublish(id) {
+  const dest = siteDir(id);
+  const staging = `${dest}.staging`;
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { recursive: true });
+  const [cmd, ...args] = PUBLISH_CMD.split(/\s+/);
+  try {
+    await execFileAsync(cmd, args, {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        BASE_PATH: `/u/${id}`,
+        SITE_URL: `${SITE_BASE_URL}/u/${id}`,
+        PUBLISH_OUT: staging,
+        RESUME_DATA_FILE: dataPath(id),
+      },
+      timeout: 120_000,
+      maxBuffer: 8 * 1024 * 1024,
+    });
+  } catch (err) {
+    rmSync(staging, { recursive: true, force: true });
+    throw new Error((err.stderr || err.stdout || err.message || '').toString().slice(-600));
+  }
+  // 原子切换：先删旧站点再改名，两失败都不影响 staging 之外的可用版本
+  const backup = `${dest}.old`;
+  rmSync(backup, { recursive: true, force: true });
+  if (existsSync(dest)) renameSync(dest, backup);
+  try {
+    renameSync(staging, dest);
+  } catch (err) {
+    if (existsSync(backup)) renameSync(backup, dest);
+    throw err;
+  }
+  rmSync(backup, { recursive: true, force: true });
+  const db = users();
+  if (db[id]) { db[id].publishedAt = new Date().toISOString(); writeFileSync(USERS_DB, `${JSON.stringify(db, null, 2)}\n`, 'utf8'); }
+  return { ok: true, url: `${SITE_BASE_URL}/u/${id}/`, publishedAt: db[id]?.publishedAt };
+}
+
+const LOGIN_HTML = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>简历站编辑器 · 登录</title>
+<style>body{font-family:-apple-system,"PingFang SC",sans-serif;background:#0f1114;color:#e8eaed;display:grid;place-items:center;min-height:100vh;margin:0}
+form{background:#191c21;border:1px solid #2c3138;border-radius:12px;padding:32px;width:320px}
+h1{font-size:18px;margin:0 0 20px}label{display:block;font-size:13px;color:#9aa0a6;margin:12px 0 4px}
+input{width:100%;box-sizing:border-box;background:#0f1114;border:1px solid #2c3138;border-radius:6px;color:#e8eaed;padding:10px;font-size:14px}
+button{margin-top:20px;width:100%;background:#4c8bf5;border:0;border-radius:6px;color:#fff;padding:11px;font-size:14px;cursor:pointer}
+#e{color:#ff7b72;font-size:13px;min-height:18px;margin-top:10px}</style></head><body>
+<form id="f"><h1>简历站编辑器</h1><label>用户名</label><input id="u" autocomplete="username" required>
+<label>口令</label><input id="p" type="password" autocomplete="current-password" required>
+<div id="e"></div><button type="submit">登录</button></form>
+<script>document.getElementById('f').addEventListener('submit',async e=>{e.preventDefault();
+const e1=document.getElementById('e');e1.textContent='';
+try{const r=await fetch('api/login',{method:'POST',headers:{'content-type':'application/json'},
+body:JSON.stringify({id:document.getElementById('u').value.trim(),password:document.getElementById('p').value})});
+if(r.ok)location.reload();else e1.textContent='用户名或口令错误';}catch{x=>e1.textContent='网络错误';}});</script>
+</body></html>`;
+
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? `${HOST}:${PORT}`}`);
+  const id = identity(req);
+  const needAuth = MULTI && !id;
+
+  // ── 多用户鉴权接口 ──
+  if (url.pathname === '/api/login' && req.method === 'POST') {
+    const chunks = [];
+    let size = 0;
+    for await (const c of req) {
+      size += c.length;
+      if (size > MAX_BODY) { req.destroy(); return send(res, 413, { ok: false, error: '请求体过大' }); }
+      chunks.push(c);
+    }
+    let payload;
+    try { payload = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { payload = {}; }
+    const uid = String(payload?.id ?? '');
+    const db = users();
+    const rec = ID_RE.test(uid) ? db[uid] : null;
+    const hash = rec ? createHash('sha256').update(`${rec.salt}:${String(payload?.password ?? '')}`).digest() : Buffer.alloc(0);
+    const expect = rec ? Buffer.from(rec.hash, 'hex') : Buffer.alloc(1);
+    const ok = !!rec && hash.length === expect.length && timingSafeEqual(hash, expect);
+    if (!ok) return send(res, 401, { ok: false, error: '用户名或口令错误' });
+    res.setHeader('set-cookie', `rt_session=${signSession(uid)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000`);
+    return send(res, 200, { ok: true, id: uid });
+  }
+  if (url.pathname === '/api/logout' && req.method === 'POST') {
+    res.setHeader('set-cookie', 'rt_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
+    return send(res, 200, { ok: true });
+  }
+  if (url.pathname === '/api/whoami' && req.method === 'GET') {
+    return id
+      ? send(res, 200, { ok: true, id })
+      : (MULTI ? send(res, 401, { ok: false }) : send(res, 200, { ok: true, id: 'anonymous' }));
+  }
+
+  if (needAuth && url.pathname === '/') {
+    return send(res, 200, LOGIN_HTML, 'text/html; charset=utf-8');
+  }
+  if (needAuth && !url.pathname.startsWith('/api/')) {
+    return send(res, 401, { ok: false, error: '请先登录' });
+  }
+  if (needAuth && url.pathname.startsWith('/api/') && url.pathname !== '/api/login' && url.pathname !== '/api/whoami') {
+    return send(res, 401, { ok: false, error: '会话无效，请重新登录' });
+  }
 
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
     try {
-      const html = readFileSync(UI_PATH, 'utf8').replaceAll('__PREVIEW_URL__', PREVIEW);
+      const preview = MULTI ? `${SITE_BASE_URL}/u/${id}/` : PREVIEW;
+      const html = readFileSync(UI_PATH, 'utf8').replaceAll('__PREVIEW_URL__', preview);
       return send(res, 200, html, 'text/html; charset=utf-8');
     } catch (err) {
       return send(res, 500, { ok: false, error: `页面读取失败：${err.message}` });
@@ -123,12 +275,12 @@ const server = createServer(async (req, res) => {
   }
 
   if (req.method === 'GET' && url.pathname !== '/' && !url.pathname.startsWith('/api/')) {
-    if (servePublic(url, res)) return;
+    if (servePublic(url, res, id)) return;
   }
 
   if (url.pathname === '/api/data' && req.method === 'GET') {
     try {
-      return send(res, 200, { ok: true, data: readData() });
+      return send(res, 200, { ok: true, data: readData(id), rev: fileRev(id) });
     } catch (err) {
       return send(res, 500, { ok: false, error: `读取失败：${err.message}` });
     }
@@ -159,7 +311,7 @@ const server = createServer(async (req, res) => {
     }
 
     try {
-      const current = readData();
+      const current = readData(id);
       const { parsed, warnings } = parseResumeMd(markdown);
       const { items, stats } = diffResume(parsed, current);
       return send(res, 200, {
@@ -199,7 +351,7 @@ const server = createServer(async (req, res) => {
     }
 
     try {
-      const data = readData();
+      const data = readData(id);
       let applied = 0;
       const skipped = [];
 
@@ -253,26 +405,26 @@ const server = createServer(async (req, res) => {
     if (!ext) return send(res, 415, { ok: false, error: '只支持 PNG / JPG / WebP 图片' });
 
     try {
-      mkdirSync(PUBLIC_DIR, { recursive: true });
+      mkdirSync(publicDir(id), { recursive: true });
       const avatar = `avatar.${ext}`;
-      const target = path.join(PUBLIC_DIR, avatar);
+      const target = path.join(publicDir(id), avatar);
       const replaced = existsSync(target);
       writeFileSync(target, buf);
 
       // 换格式时清掉旧扩展名，避免 public 里堆 avatar.png / avatar.jpg 两份
       for (const other of ['png', 'jpg', 'webp']) {
         if (other === ext) continue;
-        const stale = path.join(PUBLIC_DIR, `avatar.${other}`);
+        const stale = path.join(publicDir(id), `avatar.${other}`);
         if (existsSync(stale)) unlinkSync(stale);
       }
 
       // 只用磁盘上的数据改一个字段，其余交给用户后续 ⌘S
-      const data = readData();
+      const data = readData(id);
       data.profile.avatar = avatar;
-      copyFileSync(JSON_PATH, `${JSON_PATH}.bak`);
-      writeFileSync(JSON_PATH, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+      copyFileSync(dataPath(id), `${dataPath(id)}.bak`);
+      writeFileSync(dataPath(id), `${JSON.stringify(data, null, 2)}\n`, 'utf8');
 
-      return send(res, 200, { ok: true, avatar, bytes: buf.length, replaced });
+      return send(res, 200, { ok: true, avatar, bytes: buf.length, replaced, rev: fileRev(id) });
     } catch (err) {
       return send(res, 500, { ok: false, error: `写入失败：${err.message}` });
     }
@@ -297,8 +449,22 @@ const server = createServer(async (req, res) => {
       return send(res, 400, { ok: false, error: `JSON 解析失败：${err.message}` });
     }
 
+    // 新协议：{ data, rev }；不带 rev 的旧页面直接拒绝，避免用过期内存覆盖磁盘
+    const wrapped = incoming && typeof incoming === 'object' && !Array.isArray(incoming) && 'data' in incoming;
+    const rev = wrapped ? incoming.rev : undefined;
+    const data = wrapped ? incoming.data : incoming;
+    const currentRev = fileRev(id);
+    if (typeof rev !== 'string' || rev !== currentRev) {
+      return send(res, 409, {
+        ok: false,
+        code: 'STALE',
+        error: '磁盘数据已在别处被修改（或页面版本过旧），本次保存已拒绝。请刷新页面（⌘R）重新载入后再改，避免互相覆盖。',
+      });
+    }
+    incoming = data;
+
     try {
-      const current = readData();
+      const current = readData(id);
 
       // 结构守卫：顶层键必须完全对应，避免误删整块或写进不存在的字段
       const expected = Object.keys(current);
@@ -316,17 +482,28 @@ const server = createServer(async (req, res) => {
       const ordered = Object.fromEntries(expected.map((k) => [k, incoming[k]]));
       const text = `${JSON.stringify(ordered, null, 2)}\n`;
 
-      copyFileSync(JSON_PATH, `${JSON_PATH}.bak`);
-      writeFileSync(JSON_PATH, text, 'utf8');
+      copyFileSync(dataPath(id), `${dataPath(id)}.bak`);
+      writeFileSync(dataPath(id), text, 'utf8');
 
       return send(res, 200, {
         ok: true,
         bytes: Buffer.byteLength(text),
         lines: text.split('\n').length - 1,
         at: new Date().toISOString(),
+        rev: fileRev(id),
       });
     } catch (err) {
       return send(res, 500, { ok: false, error: `写入失败：${err.message}` });
+    }
+  }
+
+  // ── CHG-002 发布：全局串行队列，失败保留旧站点 ──
+  if (url.pathname === '/api/publish' && req.method === 'POST') {
+    try {
+      const result = await enqueuePublish(id);
+      return send(res, 200, result);
+    } catch (err) {
+      return send(res, 500, { ok: false, error: `发布失败：${err.message}` });
     }
   }
 
@@ -343,12 +520,23 @@ server.on('error', (err) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`
+  if (MULTI) {
+    console.log(`
+  多用户简历站编辑器  http://${HOST}:${PORT}/edit/
+  数据根目录   ${DATA_ROOT}
+  站点根目录   ${path.join(DATA_ROOT, 'sites')}
+  会话签名     HMAC-SHA256(AUTH_SECRET)
+
+  登录后可编辑、发布到 /u/<id>/；Ctrl+C 退出。
+`);
+  } else {
+    console.log(`
   文案编辑器   http://${HOST}:${PORT}
   预览地址     ${PREVIEW}
-  数据文件     ${path.relative(ROOT, JSON_PATH)}
-  自动备份     ${path.relative(ROOT, `${JSON_PATH}.bak`)}
+  数据文件     ${path.relative(ROOT, dataPath('anonymous'))}
+  自动备份     ${path.relative(ROOT, `${dataPath('anonymous')}.bak`)}
 
   保存后 Astro 会热更新预览；Ctrl+C 退出。
 `);
+  }
 });

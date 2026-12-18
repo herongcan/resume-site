@@ -33,9 +33,11 @@ const description = `${p.title}：${p.tagline}。${p.summary}`.slice(0, 150);
         <span class="detail__dot">·</span>
         <span>{p.role}</span>
       </div>
-      <div class="project__stack">
-        {p.stack.map((t) => <span class="chip">{t}</span>)}
-      </div>
+      {!p.stackHidden && p.stack.length > 0 && (
+        <div class="project__stack">
+          {p.stack.map((t) => <span class="chip">{t}</span>)}
+        </div>
+      )}
     </header>
 
     <section class="detail__section">

@@ -269,15 +269,15 @@ export function parseResumeMd(rawMarkdown) {
       continue;
     }
 
-    // ── 项目外链：`GitHub · herongcan/cls-news　Demo · news.herongcan.icu`
-    if (/^(GitHub|Demo|Store|Upstream)\s*·/i.test(line) && entry) {
+    // ── 项目外链：`源码地址 · herongcan/cls-news　在线演示 · news.herongcan.icu`（兼容旧英文标签）
+    if (/^(GitHub|Demo|Store|Upstream|源码地址|在线演示)\s*·/i.test(line) && entry) {
       for (const seg of line.split(/[\u3000]{1,}|\s{2,}/)) {
-        const m = seg.match(/^(GitHub|Demo|Store|Upstream)\s*·\s*(\S+)/i);
+        const m = seg.match(/^(GitHub|Demo|Store|Upstream|源码地址|在线演示)\s*·\s*(\S+)/i);
         if (m) {
           const raw = m[2];
           const href = /^https?:\/\//.test(raw)
             ? raw
-            : m[1].toLowerCase() === 'github'
+            : /^(github|源码地址)$/i.test(m[1])
               ? `https://github.com/${raw}`
               : `https://${raw}`;
           entry.links.push({ label: m[1], href });

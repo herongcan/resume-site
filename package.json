@@ -18,5 +18,8 @@
   "devDependencies": {
     "@astrojs/sitemap": "^3.7.6",
     "typescript": "^7.0.2"
+  },
+  "overrides": {
+    "vite": "^7"
   }
 }

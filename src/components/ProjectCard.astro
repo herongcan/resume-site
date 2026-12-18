@@ -22,9 +22,11 @@ const detailId = `detail-${p.slug}`;
   </div>
   <p class="project__meta"><span class="label">角色</span>{p.role}</p>
   <p class="project__summary">{p.summary}</p>
-  <div class="project__stack">
-    {p.stack.map((t) => <span class="chip">{t}</span>)}
-  </div>
+  {!p.stackHidden && p.stack.length > 0 && (
+    <div class="project__stack">
+      {p.stack.map((t) => <span class="chip">{t}</span>)}
+    </div>
+  )}
 
   <div class="project__bar">
     <button class="toggle" type="button" aria-expanded="false" aria-controls={detailId}>

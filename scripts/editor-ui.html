@@ -79,27 +79,39 @@
   }
   .toc__item:hover { background: var(--panel-2); color: var(--text); }
   .toc__item.on { background: #2c313a; color: var(--accent); }
+  .toc__all { color: var(--accent); margin-bottom: 6px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); border-radius: 0; }
 
   /* 表单 */
   #form { overflow-y: auto; padding: 16px 20px 120px; }
   .sec { margin-bottom: 26px; }
   .sec__title {
+    display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none;
     margin: 0 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
     font-family: ui-monospace, "SF Mono", Menlo, monospace;
     font-size: 12px; font-weight: 600; color: var(--accent); letter-spacing: .4px;
   }
+  .sec__title:hover { color: #ffd08a; }
+  .sec__caret { width: 10px; flex: none; color: var(--muted); font-size: 10px; }
+  .sec--collapsed .sec__title { margin-bottom: 0; border-bottom-color: var(--line); }
+  .sec--collapsed .sec__body { display: none; }
 
   .field { display: grid; grid-template-columns: 116px 1fr; gap: 8px 12px; padding: 4px 0; align-items: start; }
   .field__key {
     font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11.5px;
     color: var(--muted); padding-top: 6px; word-break: break-all;
   }
+  .field__key--withbtn { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+  .field--stack-hidden textarea { opacity: .45; }
   .field__hint {
     grid-column: 1 / -1; margin: 0 0 4px;
     color: #c9974a; font-size: 11px; line-height: 1.55;
     padding: 5px 8px; border-left: 2px solid #7a5c2e; background: #221d15; border-radius: 0 4px 4px 0;
   }
   .field--hinted > .field__key { color: #c9974a; }
+  .sec__hint {
+    margin: 0 0 10px; color: #c9974a; font-size: 11px; line-height: 1.55;
+    padding: 5px 8px; border-left: 2px solid #7a5c2e; background: #221d15; border-radius: 0 4px 4px 0;
+  }
 
   input[type="text"], input[type="number"], textarea {
     width: 100%; font: inherit; color: var(--text); background: var(--panel-2);
@@ -144,6 +156,69 @@
   }
   .item__body { padding: 8px 12px; }
   .list__bar { display: flex; gap: 8px; }
+
+  /* 拖拽排序 + 显示开关 */
+  .item__grip {
+    cursor: grab; user-select: none; color: #8a8f97; font-size: 14px;
+    padding: 0 2px; line-height: 1;
+  }
+  .item__grip:active { cursor: grabbing; }
+  .item__vis { font-size: 11px; padding: 2px 7px; }
+  .item__vis.off { color: #a8756a; }
+  .item__brk.on { color: var(--accent); border-color: #7a5c2e; background: #2f2718; }
+  .sort-item__brk { font-size: 10.5px; padding: 1px 6px; flex: 0 0 auto; }
+  .sort-item__brk.on { color: var(--accent); border-color: #7a5c2e; background: #2f2718; }
+  /* 折叠：点标题或小三角收起整张卡片 */
+  .item__fold { font-size: 10px; padding: 2px 4px; color: var(--muted); line-height: 1; }
+  .item__tag { cursor: pointer; }
+  .item--folded .item__body { display: none; }
+  .item--folded .item__head { border-bottom-color: transparent; }
+  .item--hidden { opacity: .46; }
+  .item--hidden .item__tag { text-decoration: line-through; }
+  .item.dragging { opacity: .35; }
+  .item.drop-before { box-shadow: 0 -3px 0 var(--accent); }
+  .item.drop-after { box-shadow: 0 3px 0 var(--accent); }
+  /* 项目排序：主表单里不拖拽，显示禁用态手柄提示去排序面板 */
+  .item__grip--off { cursor: default; color: #5b6370; }
+
+  /* ── 项目排序弹窗（core / personal / minor 三列：组内 / 跨组 / 组序） ── */
+  .modal--sort { width: min(1000px, 100%); }
+  .sort-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; align-items: start; }
+  @media (max-width: 780px) { .sort-cols { grid-template-columns: 1fr; } }
+  .sort-col {
+    border: 1px solid var(--line); border-radius: 9px; background: #171a1f; padding: 10px;
+    transition: border-color .12s;
+  }
+  .sort-col.dragging { opacity: .45; }
+  .sort-col.drop-before { box-shadow: -3px 0 0 var(--accent); }
+  .sort-col.drop-after { box-shadow: 3px 0 0 var(--accent); }
+  .sort-col--wide { margin-top: 14px; }
+  .sort-col__head { display: flex; align-items: baseline; gap: 6px; margin-bottom: 2px; }
+  .sort-col__head h3 { margin: 0; font-size: 13px; color: var(--text); }
+  .sort-col__grip { cursor: grab; margin-right: 1px; }
+  .sort-col__sub { margin: 0 0 9px 18px; font-size: 10.5px; font-family: ui-monospace, Menlo, monospace; color: var(--muted); }
+  .sort-sep { margin: 12px 0 6px; font-size: 10.5px; font-family: ui-monospace, Menlo, monospace; color: var(--muted); }
+  .sort-list { display: flex; flex-direction: column; gap: 6px; min-height: 34px; }
+  .sort-item {
+    display: flex; align-items: center; gap: 7px; padding: 6px 8px;
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; font-size: 12px;
+  }
+  .sort-item--hidden { opacity: .48; }
+  .sort-item--hidden .sort-item__title { text-decoration: line-through; }
+  .sort-item__no { font-family: ui-monospace, Menlo, monospace; font-size: 10.5px; color: var(--muted); }
+  .sort-item__title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sort-item__badge {
+    font-size: 10px; color: #a8756a; border: 1px solid #4a3230; border-radius: 99px;
+    padding: 0 6px; white-space: nowrap;
+  }
+  .sort-item.dragging { opacity: .35; }
+  .sort-item.drop-before { box-shadow: 0 -3px 0 var(--accent); }
+  .sort-item.drop-after { box-shadow: 0 3px 0 var(--accent); }
+  .sort-empty {
+    padding: 9px; border: 1px dashed var(--line); border-radius: 6px;
+    text-align: center; font-size: 11.5px; color: var(--muted);
+  }
+  .sort-empty.drop-target { border-color: var(--accent); color: var(--accent); }
 
   .preview { border-left: 1px solid var(--line); display: flex; flex-direction: column; background: #0f1114; }
   .preview__bar {
@@ -252,8 +327,11 @@
   <span id="status" class="status">加载中…</span>
   <button class="ghost" id="reload">重新载入</button>
   <button class="ghost" id="refresh">刷新预览</button>
+  <button id="sortBtn">项目排序</button>
   <button id="importBtn">导入 md</button>
+  <button id="exportBtn">导出 md</button>
   <button id="avatarBtn">上传头像</button>
+  <button id="publishBtn">发布站点</button>
   <button class="primary" id="save">保存 ⌘S</button>
 </header>
 
@@ -268,6 +346,26 @@
     <iframe id="pv" src="__PREVIEW_URL__"></iframe>
   </section>
 </main>
+
+<!-- 项目排序弹窗：core / personal / minor 三组，组内拖拽，谁在前谁先排 -->
+<div class="mask" id="sortMask" hidden>
+  <div class="modal modal--sort">
+    <div class="modal__head">
+      <span class="modal__title">项目排序<small>组内拖拽 · 谁在前谁先排</small></span>
+      <span class="spacer"></span>
+      <button class="ghost" id="sortClose">关闭</button>
+    </div>
+    <div class="modal__body">
+      <div class="sort-cols" id="sortCols"></div>
+      <div id="sortEarly"></div>
+    </div>
+    <div class="modal__foot">
+      <span class="hint">拖项目：组内排序；拖到别的组：改 tier 跨组；拖分组标题：调三组先后；行尾「分页」：打印时强制从该项开始新的一页。点「保存」后写盘。</span>
+      <span class="spacer"></span>
+      <button class="primary" id="sortSave">保存</button>
+    </div>
+  </div>
+</div>
 
 <!-- 导入 md 弹窗 -->
 <div class="mask" id="importMask" hidden>
@@ -300,8 +398,11 @@
 (() => {
   'use strict';
 
-  const state = { data: null, dirty: false };
+  const state = { data: null, dirty: false, rev: null };
   const $ = (id) => document.getElementById(id);
+  /* 折叠状态：板块按顶层键记，卡片按对象引用记（列表重绘/重排后不丢） */
+  const collapsedSecs = new Set();
+  const collapsedItems = new WeakMap();
   const formEl = $('form');
   const tocEl = $('toc');
   const statusEl = $('status');
@@ -341,13 +442,58 @@
     'meta.source': '溯源标记：记录这版文案来自哪份简历文件，不渲染到页面',
     'meta.version': '数据版本号，改完文案建议 +0.1 并同步 updatedAt',
     'meta.updatedAt': '数据最后修改日期，不渲染到页面',
+    projects: '项目顺序用顶栏「项目排序」弹窗调整：项目可组内拖拽、跨组拖拽（自动改 tier）；拖分组标题可调 core / personal / minor 三组先后，对应 projectTierOrder；卡片头部「分页」按钮控制打印时是否从该项目开始新的一页（写入 pageBreak: true）',
+    minorProjects: '其他项目（早期项目）列表：顺序用顶栏「项目排序」弹窗底部的早期项目区拖拽调整；「分页」按钮控制打印时是否从该项目开始新的一页',
+    projectTierOrder: '项目分组先后顺序（只能填 core / personal / minor），决定组与组的先后；在顶栏「项目排序」里拖分组标题会自动改写这里，一般不用手改',
   };
 
   /* 按字段名兜底匹配（数组里的同名字段拿不到完整路径） */
   const HINTS_BY_KEY = {
-    tier: 'core = 核心项目｜personal = 个人项目 / 开源｜minor = 其他项目。打印版据此分节，填错会导致该项目在 PDF 里消失',
+    tier: 'core = 核心项目｜personal = 个人项目 / 开源｜minor = 其他项目。决定项目归到哪一组；在「项目排序」里把项目拖到别的组会自动改写 tier',
     featured: 'true 才会出现在首页「精选项目」；tier=minor 的填 false',
+    visible: 'false = 从站点所有列表、详情页、打印版和导出 md 中移除；用条目头部的「隐藏」按钮操作即可，不必手填',
+    stack: '每行一条技术；点左侧「隐藏」可整行隐藏技术栈（站点、打印版和导出 md 都不展示，写入 stackHidden: true）',
+    pageBreak: 'true = 打印 / 导出 PDF 时从该项目开始新的一页（只影响 /resume 打印版，屏幕上以虚线标出断点）；用卡片或「项目排序」里的「分页」按钮切换，不必手填',
   };
+
+  /* 界面中文标签：JSON 键名保持不变，只影响编辑器里显示的标题 */
+  const FIELD_LABELS = {
+    meta: '元信息', profile: '个人资料', education: '教育背景', links: '外部链接',
+    advantages: '个人优势', skills: '专业技能', experiences: '工作经历', projectTierOrder: '项目分组顺序',
+    projects: '项目列表', minorProjects: '早期项目', capabilityMigration: '能力迁移',
+    fullstackDeliveries: '全栈交付内容', techSummary: '技术总结',
+    version: '数据版本', updatedAt: '更新日期', positioning: '定位标记', source: '数据来源',
+    name: '名称', headline: '首页大标题', headlineLines: '首页大标题分行', subline: '一句话简介',
+    title: '标题', titleTags: '标题标签', titleTagsAlt: '备用标题标签', expectRole: '期望岗位',
+    expectCity: '期望城市', years: '工作年限', location: '所在城市', avatar: '头像文件',
+    email: '邮箱', github: 'GitHub', phone: '手机号', status: '求职状态',
+    preferContact: '优先联系方式', phoneOnPublicSite: '公开展示手机号',
+    school: '学校', degree: '学历', period: '时间', extra: '补充说明',
+    group: '分类', items: '条目', weight: '展示权重', proof: '佐证',
+    company: '公司简称', companyLegal: '公司全称', role: '角色', points: '工作要点',
+    slug: '项目标识', tagline: '一句话简介', stack: '技术栈', summary: '摘要',
+    highlights: '项目要点', value: '项目价值', label: '链接名称', href: '链接地址',
+    featured: '首页精选', tier: '项目分组', pageBreak: '强制分页', body: '正文', capabilities: '能力项', scenarios: '适用场景',
+    clsNewsRepo: '新闻分析智能助手 · 源码地址', clsNewsDemo: '新闻分析智能助手 · 在线演示',
+    freemailUpstream: '临时邮箱服务 · 上游仓库', freemailDemo: '临时邮箱服务 · 在线演示',
+    bossJobRepo: 'BOSS 采集助手 · 仓库', bossJobStore: 'BOSS 采集助手 · 商店页',
+  };
+  /* 同名字段在不同上下文叫法不同时按完整路径优先 */
+  const PATH_LABELS = {
+    'profile.name': '姓名',
+    'profile.title': '职位头衔',
+    'profile.headline': '首页大标题',
+    'profile.github': 'GitHub 账号',
+    'profile.email': '邮箱',
+    'profile.subline': '一句话简介',
+    'profile.location': '所在城市',
+    'links.github': 'GitHub 主页',
+    'meta.version': '数据版本',
+    'meta.updatedAt': '更新日期',
+    'meta.positioning': '定位标记',
+    'meta.source': '数据来源',
+  };
+  const labelOf = (key, path) => PATH_LABELS[path] || FIELD_LABELS[key] || key;
 
   /* 两段式确认：不依赖 confirm()，Webview 里 confirm 可能被拦截 */
   const armOrRun = (btn, label, run) => {
@@ -398,17 +544,176 @@
     return h('div', { class: 'list' }, ta, h('div', { class: 'hint', text: '每行一条，空行自动忽略' }));
   };
 
+  /** 当前拖拽来源；跨列表不落地，避免把优势项拖进项目里 */
+  let activeDrag = null;
+  const clearDropMarks = () => {
+    for (const el of document.querySelectorAll('.item.drop-before,.item.drop-after')) {
+      el.classList.remove('drop-before', 'drop-after');
+    }
+  };
+
   const buildObjectList = (arr, assign, path) => {
     const box = h('div', { class: 'list' });
+    /** projects 的数组按 tier 分组存放：主列表拖拽沿用「项目排序」规则（同组内重排，拖到别组卡片上改分组） */
+    const tieredProjects = path === 'projects';
 
     const render = () => {
       box.textContent = '';
       arr.forEach((item, i) => {
         const isObj = item && typeof item === 'object' && !Array.isArray(item);
         const tagText = (isObj && (item.slug || item.title || item.group || item.name || item.label)) || `第 ${i + 1} 项`;
+        const visible = !(isObj && item.visible === false);
+        const folded = isObj && collapsedItems.get(item) === true;
+
+        const itemEl = h('div', { class: 'item' + (visible ? '' : ' item--hidden') + (folded ? ' item--folded' : '') });
+        const grip = h('span', {
+          class: 'item__grip',
+          text: '⠿',
+          title: tieredProjects ? '按住拖动：同组内排序；拖到别组卡片上改分组' : '按住拖动排序',
+          draggable: 'true',
+        });
+        const foldBtn = h('button', {
+          class: 'ghost item__fold', type: 'button',
+          text: folded ? '▸' : '▾', title: folded ? '展开' : '折叠',
+        });
+
+        grip.addEventListener('dragstart', (e) => {
+          e.stopPropagation();
+          activeDrag = tieredProjects && isObj
+            ? { arr, from: i, item, tier: item.tier, mode: 'project' }
+            : { arr, from: i };
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', tieredProjects ? `${(isObj && item.tier) || ''}:${i}` : String(i));
+          if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(itemEl, 18, 18);
+          itemEl.classList.add('dragging');
+        });
+        grip.addEventListener('dragend', () => {
+          activeDrag = null;
+          clearDropMarks();
+          for (const el of document.querySelectorAll('.item.dragging')) el.classList.remove('dragging');
+        });
+
+        itemEl.addEventListener('dragover', (e) => {
+          if (!activeDrag || activeDrag.arr !== arr || activeDrag.from === i) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.dataTransfer.dropEffect = 'move';
+          const r = itemEl.getBoundingClientRect();
+          const after = e.clientY > r.top + r.height / 2;
+          clearDropMarks();
+          itemEl.classList.add(after ? 'drop-after' : 'drop-before');
+        });
+        itemEl.addEventListener('drop', (e) => {
+          if (!activeDrag || activeDrag.arr !== arr || activeDrag.from === i) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const r = itemEl.getBoundingClientRect();
+          const after = e.clientY > r.top + r.height / 2;
+
+          /* projects：按 tier 语义重排（与「项目排序」弹窗一致），不能直接挪数组，否则站点按组重排后看着没变 */
+          if (activeDrag.mode === 'project') {
+            const srcItem = activeDrag.item;
+            const dstItem = arr[i];
+            const srcTier = srcItem?.tier;
+            const dstTier = dstItem?.tier;
+            activeDrag = null;
+            clearDropMarks();
+            let ok = false;
+            let msg = '';
+            if (srcTier && srcTier === dstTier) {
+              const group = tierProjects(dstTier);
+              const fromT = group.indexOf(srcItem);
+              const base = group.indexOf(dstItem);
+              let toT = base + (after ? 1 : 0);
+              if (toT > fromT) toT--;
+              if (fromT >= 0 && base >= 0 && toT !== fromT && reorderTier(dstTier, fromT, toT)) {
+                ok = true;
+                msg = `已调整「${TIER_TITLES[dstTier]}」组内顺序，⌘S 保存`;
+              }
+            } else if (srcTier && dstTier) {
+              const fromT = tierProjects(srcTier).indexOf(srcItem);
+              const base = tierProjects(dstTier).indexOf(dstItem);
+              if (fromT >= 0 && base >= 0 && moveProjectTier(srcTier, fromT, dstTier, base + (after ? 1 : 0))) {
+                ok = true;
+                msg = `已把项目移入「${TIER_TITLES[dstTier]}」，⌘S 保存`;
+              }
+            }
+            if (ok) {
+              /* writeProjects 重建了 projects 数组；把同一顺序同步回本列表持有的 arr，后续编辑与增删才不脱节 */
+              const next = state.data.projects;
+              arr.length = 0;
+              arr.push(...next);
+              state.data.projects = arr;
+              markDirty(msg);
+            }
+            render();
+            return;
+          }
+
+          const from = activeDrag.from;
+          const moved = arr.splice(from, 1)[0];
+          let to = i + (after ? 1 : 0);
+          if (to > from) to--;
+          arr.splice(to, 0, moved);
+          activeDrag = null;
+          clearDropMarks();
+          markDirty(`已把第 ${from + 1} 项移到第 ${to + 1} 项，⌘S 保存`);
+          render();
+        });
+
+        const canBreak = isObj && (path === 'projects' || path === 'minorProjects');
+        const pageBreakOn = isObj && item.pageBreak === true;
+        const breakBtn = canBreak
+          ? h('button', {
+              class: 'ghost item__vis item__brk' + (pageBreakOn ? ' on' : ''),
+              type: 'button',
+              text: pageBreakOn ? '已分页' : '分页',
+              title: pageBreakOn ? '取消强制分页（打印时不再从这里换页）' : '打印 / 导出 PDF 时从该项目开始新的一页',
+            })
+          : null;
+        if (breakBtn) {
+          breakBtn.addEventListener('click', () => {
+            if (item.pageBreak === true) delete item.pageBreak;
+            else item.pageBreak = true;
+            markDirty(item.pageBreak === true ? '已设为打印时从此项目强制分页，⌘S 后生效' : '已取消强制分页，⌘S 后生效');
+            render();
+          });
+        }
+
+        const visBtn = h('button', {
+          class: 'ghost item__vis' + (visible ? '' : ' off'),
+          text: visible ? '隐藏' : '已隐藏',
+          title: visible ? '从站点所有列表和详情页移除' : '重新显示在站点',
+        });
+        visBtn.addEventListener('click', () => {
+          if (!isObj) return;
+          if (item.visible === false) delete item.visible;
+          else item.visible = false;
+          markDirty(item.visible === false ? '已隐藏，⌘S 后从站点移除' : '已设为显示，⌘S 后恢复');
+          render();
+        });
+
+        const toggleFold = () => {
+          if (!isObj) return;
+          const foldedNow = !collapsedItems.get(item);
+          if (foldedNow) collapsedItems.set(item, true);
+          else collapsedItems.delete(item);
+          itemEl.classList.toggle('item--folded', foldedNow);
+          foldBtn.textContent = foldedNow ? '▸' : '▾';
+          foldBtn.title = foldedNow ? '展开' : '折叠';
+        };
+        foldBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFold(); });
+
+        const tagEl = h('span', { class: 'item__tag', text: String(tagText), title: isObj ? '点击折叠/展开' : '' });
+        if (isObj) tagEl.addEventListener('click', toggleFold);
+
         const head = h('div', { class: 'item__head' },
+          grip,
+          isObj ? foldBtn : null,
           h('span', { class: 'item__no', text: '#' + (i + 1) }),
-          h('span', { class: 'item__tag', text: String(tagText) }),
+          tagEl,
+          isObj ? (breakBtn || null) : null,
+          isObj ? visBtn : null,
           h('button', {
             class: 'ghost del', text: '删除',
             onclick: (e) => armOrRun(e.currentTarget, '确认删除？', () => {
@@ -420,10 +725,11 @@
         );
         const body = h('div', { class: 'item__body' },
           isObj
-            ? buildObject(item, 1, '')
+            ? buildObject(item, 1, '', new Set(['visible', 'stackHidden', 'pageBreak']))
             : buildValue(item, (nv) => { arr[i] = nv; }, 1, path)
         );
-        box.append(h('div', { class: 'item' }, head, body));
+        itemEl.append(head, body);
+        box.append(itemEl);
       });
 
       const sample = arr[arr.length - 1];
@@ -431,7 +737,13 @@
         h('button', {
           text: '＋ 新增一项',
           onclick: () => {
-            arr.push(sample ? blankLike(sample) : {});
+            const fresh = sample ? blankLike(sample) : {};
+            if (fresh && typeof fresh === 'object') {
+              delete fresh.visible;
+              delete fresh.stackHidden;
+              delete fresh.pageBreak;
+            }
+            arr.push(fresh);
             markDirty(`已新增第 ${arr.length} 项，填完后 ⌘S 保存`);
             render();
           },
@@ -448,11 +760,12 @@
     return allString ? buildStringList(arr, assign) : buildObjectList(arr, assign, path);
   };
 
-  const buildObject = (obj, depth, path) => {
+  const buildObject = (obj, depth, path, skip) => {
     const box = h('div', { class: 'group' + (depth > 0 ? ' group--nested' : '') });
     for (const [k, v] of Object.entries(obj)) {
+      if (skip && skip.has(k)) continue;
       const childPath = path ? `${path}.${k}` : k;
-      box.append(buildField(k, v, (nv) => { obj[k] = nv; }, depth, childPath));
+      box.append(buildField(k, v, (nv) => { obj[k] = nv; }, depth, childPath, obj));
     }
     return box;
   };
@@ -517,7 +830,7 @@
     if (!file) return null;
     if (file.size > 6 * 1024 * 1024) return { ok: false, error: '图片超过 6MB，请先压缩' };
 
-    const res = await fetch('/api/avatar', {
+    const res = await fetch('api/avatar', {
       method: 'POST',
       headers: { 'content-type': file.type || 'application/octet-stream' },
       body: file,
@@ -525,6 +838,7 @@
     const json = await res.json();
     if (!res.ok || !json.ok) throw new Error(json.error || res.statusText);
 
+    if (json.rev) state.rev = json.rev;
     if (state.data && state.data.profile) state.data.profile.avatar = json.avatar;
     state.dirty = true;
     syncAvatarDom(json.avatar, `已上传 ${Math.round(json.bytes / 1024)} KB`);
@@ -573,16 +887,46 @@
     );
   };
 
-  const buildField = (key, value, assign, depth, path) => {
+  const buildField = (key, value, assign, depth, path, owner) => {
     const hint = HINTS[path] ?? HINTS_BY_KEY[key];
     const control = path === 'profile.avatar'
       ? buildAvatarField(value, assign)
       : buildValue(value, assign, depth, path);
-    return h('div', { class: 'field' + (hint ? ' field--hinted' : '') },
-      h('label', { class: 'field__key', text: key }),
-      control,
-      hint ? h('p', { class: 'field__hint', text: hint }) : null
-    );
+    const canHideStack = key === 'stack' && owner && typeof owner === 'object';
+    const fieldEl = h('div', {
+      class: 'field'
+        + (hint ? ' field--hinted' : '')
+        + (canHideStack && owner.stackHidden === true ? ' field--stack-hidden' : ''),
+      title: key,
+    });
+    let keyEl;
+    if (canHideStack) {
+      const hidden = owner.stackHidden === true;
+      const btn = h('button', {
+        class: 'ghost item__vis' + (hidden ? ' off' : ''), type: 'button',
+        text: hidden ? '已隐藏' : '隐藏',
+        title: hidden ? '恢复展示技术栈整行' : '隐藏整行技术栈（站点、打印版、导出 md 一并隐藏）',
+      });
+      btn.addEventListener('click', () => {
+        if (owner.stackHidden === true) delete owner.stackHidden;
+        else owner.stackHidden = true;
+        const off = owner.stackHidden === true;
+        btn.textContent = off ? '已隐藏' : '隐藏';
+        btn.classList.toggle('off', off);
+        btn.title = off ? '恢复展示技术栈整行' : '隐藏整行技术栈（站点、打印版、导出 md 一并隐藏）';
+        fieldEl.classList.toggle('field--stack-hidden', off);
+        markDirty(off ? '技术栈已整行隐藏，⌘S 后生效' : '技术栈恢复显示，⌘S 后生效');
+      });
+      keyEl = h('div', { class: 'field__key field__key--withbtn' },
+        h('span', { text: labelOf(key, path) }),
+        btn,
+      );
+    } else {
+      keyEl = h('label', { class: 'field__key', text: labelOf(key, path) });
+    }
+    fieldEl.append(keyEl, control);
+    if (hint) fieldEl.append(h('p', { class: 'field__hint', text: hint }));
+    return fieldEl;
   };
 
   const render = (silent) => {
@@ -591,15 +935,34 @@
 
     for (const key of Object.keys(state.data)) {
       const value = state.data[key];
-      const sec = h('section', { class: 'sec', id: 'sec-' + key },
-        h('h2', { class: 'sec__title', text: key }),
+      const collapsed = collapsedSecs.has(key);
+      const caret = h('span', { class: 'sec__caret', text: collapsed ? '▸' : '▾' });
+      const title = h('h2', { class: 'sec__title', title: '点击折叠/展开', 'data-key': key },
+        caret,
+        h('span', { text: labelOf(key, key) })
+      );
+      const body = h('div', { class: 'sec__body' },
+        HINTS[key] ? h('p', { class: 'sec__hint', text: HINTS[key] }) : null,
         buildValue(value, (nv) => { state.data[key] = nv; }, 1, key)
       );
+      const sec = h('section', { class: 'sec' + (collapsed ? ' sec--collapsed' : ''), id: 'sec-' + key }, title, body);
+      title.addEventListener('click', () => {
+        const collapsedNow = !collapsedSecs.has(key);
+        if (collapsedNow) collapsedSecs.add(key);
+        else collapsedSecs.delete(key);
+        sec.classList.toggle('sec--collapsed', collapsedNow);
+        caret.textContent = collapsedNow ? '▸' : '▾';
+      });
       formEl.append(sec);
 
       tocEl.append(h('button', {
-        class: 'toc__item', text: key,
+        class: 'toc__item', text: labelOf(key, key), title: key,
         onclick: (e) => {
+          if (collapsedSecs.has(key)) {
+            collapsedSecs.delete(key);
+            sec.classList.remove('sec--collapsed');
+            caret.textContent = '▾';
+          }
           sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
           for (const b of tocEl.children) b.classList.remove('on');
           e.currentTarget.classList.add('on');
@@ -607,17 +970,29 @@
       }));
     }
 
-    const n = Object.keys(state.data).length;
+    const keys = Object.keys(state.data);
+    const allFolded = keys.length > 0 && keys.every((k) => collapsedSecs.has(k));
+    tocEl.prepend(h('button', {
+      class: 'toc__item toc__all', text: allFolded ? '展开全部板块' : '折叠全部板块',
+      onclick: () => {
+        if (allFolded) keys.forEach((k) => collapsedSecs.delete(k));
+        else keys.forEach((k) => collapsedSecs.add(k));
+        render(true);
+      },
+    }));
+
+    const n = keys.length;
     if (!silent) setStatus(n + ' 个顶层键 · 已载入');
   };
 
   const load = async () => {
     setStatus('读取中…');
     try {
-      const res = await fetch('/api/data');
+      const res = await fetch('api/data');
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || res.statusText);
       state.data = json.data;
+      state.rev = json.rev ?? null;
       state.dirty = false;
       render();
     } catch (err) {
@@ -630,13 +1005,14 @@
     $('save').disabled = true;
     setStatus('保存中…');
     try {
-      const res = await fetch('/api/data', {
+      const res = await fetch('api/data', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(state.data),
+        body: JSON.stringify({ data: state.data, rev: state.rev }),
       });
       const json = await res.json();
       if (!res.ok || !json.ok) throw new Error(json.error || res.statusText);
+      state.rev = json.rev ?? state.rev;
       state.dirty = false;
       setStatus('✓ 已保存 ' + json.bytes + ' 字节 / ' + json.lines + ' 行 · ' + new Date().toLocaleTimeString('zh-CN'), 'ok');
       setTimeout(refreshPreview, 400);
@@ -657,6 +1033,27 @@
   };
 
   $('save').addEventListener('click', save);
+
+  // CHG-002 发布：先保存未提交改动，再串行构建到 /u/<id>/
+  $('publishBtn').addEventListener('click', async () => {
+    const btn = $('publishBtn');
+    btn.disabled = true;
+    setStatus('发布中…（构建站点，可能需要几十秒）');
+    try {
+      if (state.dirty) await save();
+      const res = await fetch('api/publish', { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok || !json.ok) throw new Error(json.error || res.statusText);
+      setStatus('✓ 已发布：' + json.url + ' · ' + new Date().toLocaleTimeString('zh-CN'), 'ok');
+      $('pv-url').textContent = json.url;
+      setTimeout(refreshPreview, 300);
+    } catch (err) {
+      setStatus('发布失败：' + err.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
   $('reload').addEventListener('click', (e) => {
     if (!state.dirty) return load();
     armOrRun(e.currentTarget, '放弃修改？', load);
@@ -791,7 +1188,7 @@
     setStatus('解析中…');
     try {
       const markdown = await file.text();
-      const res = await fetch('/api/import', {
+      const res = await fetch('api/import', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ markdown, filename: file.name }),
@@ -809,7 +1206,7 @@
     const picked = imp.list.filter((i) => imp.chosen.has(i._i));
     if (!picked.length) return;
     try {
-      const res = await fetch('/api/apply-import', {
+      const res = await fetch('api/apply-import', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ items: picked.map(({ kind, path, md, listName }) => ({ kind, path, md, listName })) }),
@@ -854,19 +1251,443 @@
     updateApplyBtn();
   });
 
-  // 拖拽导入
+  // 拖拽导入：只对「文件拖入」响应；条目排序等内部拖拽不能触发导入遮罩
+  const isFileDrag = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+
   window.addEventListener('dragover', (e) => {
+    if (!isFileDrag(e)) return;
     e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
     document.body.classList.add('dragging');
   });
   window.addEventListener('dragleave', (e) => {
+    if (!isFileDrag(e)) return;
     if (e.relatedTarget === null) document.body.classList.remove('dragging');
   });
   window.addEventListener('drop', async (e) => {
-    e.preventDefault();
     document.body.classList.remove('dragging');
     const f = e.dataTransfer?.files?.[0];
-    if (f) await importFile(f);
+    if (!f) return;
+    e.preventDefault();
+    await importFile(f);
+  });
+  // 任何拖拽结束都兜底清掉遮罩，避免拖动被中断时残留
+  window.addEventListener('dragend', () => document.body.classList.remove('dragging'));
+
+  /* ───────── 导出 md ───────── */
+  /** 与 md-resume.mjs 的解析约定对齐：## 板块 / ### 条目 / **加粗** = 时间或键值对 / - = 要点 */
+  const buildMd = (d) => {
+    const on = (x) => x && x.visible !== false;
+    const p = d.profile || {};
+    const L = [];
+
+    L.push(`# ${p.name || ''}`);
+    // 解析器要求至少 3 段才认联系方式，手机号必须带上
+    L.push([p.location, p.email, p.phone, p.github, p.gender].filter(Boolean).join(' ｜ '));
+    if (p.expectRole || p.expectCity || p.degree) {
+      L.push([p.expectRole && `期望岗位：${p.expectRole}`, p.expectCity && `期望城市：${p.expectCity}`, p.degree]
+        .filter(Boolean).join(' ｜ '));
+    }
+    if (p.headline) L.push(`**${p.headline}**`);
+
+    L.push('', '## 个人优势');
+    for (const a of (d.advantages || []).filter(on)) L.push(`- **${a.title}**：${a.body}`);
+
+    L.push('', '## 专业技能');
+    for (const s of (d.skills || []).filter(on)) {
+      L.push(`- **${s.group}**：${(s.items || []).join('、')}`);
+    }
+
+    L.push('', '## 工作经历');
+    for (const e of (d.experiences || []).filter(on)) {
+      L.push('', `### ${e.companyLegal || e.company} ｜ ${e.role}`);
+      if (e.period) L.push(`**${e.period.replace('-', ' – ')}**`);
+      for (const point of e.points || []) L.push(`- ${point}`);
+    }
+
+    const projects = d.projects || [];
+    const tierMeta = { core: '核心项目', personal: '个人项目', minor: '其他项目' };
+    const savedOrder = Array.isArray(d.projectTierOrder) ? d.projectTierOrder.filter((t) => tierMeta[t]) : [];
+    const tierOrder = [...new Set([...savedOrder, 'core', 'personal', 'minor'])];
+    for (const tier of tierOrder) {
+      L.push('', `## ${tierMeta[tier]}`);
+      if (tier === 'minor') {
+        for (const m of (d.minorProjects || []).filter(on)) {
+          const period = m.period ? m.period.replace('-', ' – ') : '';
+          L.push(`- **${m.title}**${period ? '　' + period : ''}　${m.summary || ''}`);
+        }
+        continue;
+      }
+      for (const proj of projects.filter((x) => on(x) && x.tier === tier)) {
+        L.push('', `### ${proj.title}`);
+        if (proj.period) L.push(`**${proj.period.replace('-', ' – ')}**`);
+        if (proj.role) L.push(`**角色**：${proj.role}`);
+        if (!proj.stackHidden && proj.stack?.length) L.push(`**技术栈**：${proj.stack.join(' / ')}`);
+        if (proj.summary) L.push(`**项目描述**：${proj.summary}`);
+        for (const h of (proj.highlights || []).filter(on)) L.push(`- **${h.title}**：${h.body}`);
+        if (proj.value?.length) L.push(`**项目价值**：${proj.value.join('；')}`);
+        const linkText = (proj.links || []).filter(on).map((l) => `${l.label} · ${l.href}`).join('　');
+        if (linkText) L.push(linkText);
+      }
+    }
+
+    const edu = d.education || {};
+    L.push('', '## 教育经历', `### ${edu.school || ''} ｜ ${edu.degree || ''}${edu.extra ? ' · ' + edu.extra : ''}`);
+    if (edu.period) L.push(`**${edu.period.replace('-', ' – ')}**`);
+
+    return L.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
+  };
+
+  $('exportBtn').addEventListener('click', () => {
+    if (!state.data) return;
+    const text = buildMd(state.data);
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' }));
+    const a = h('a', { href: url, download: `${state.data.profile?.name || '简历'}-简历.md` });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    setStatus(`✓ 已导出 ${text.split('\n').length} 行 md（含未保存修改，隐藏项已排除）`, 'ok');
+  });
+
+  /* ───────── 项目排序弹窗：组内 / 跨组 / 组序 ───────── */
+  const TIER_ALL = ['core', 'personal', 'minor'];
+  const TIER_TITLES = { core: '核心项目', personal: '个人项目', minor: '其他项目' };
+  const TIER_SUBS = { core: 'projects · tier = core', personal: 'projects · tier = personal', minor: 'projects · tier = minor' };
+
+  /** 当前分组先后：读 state.data.projectTierOrder，缺省 core → personal → minor */
+  const tierOrderOf = () => {
+    const d = state.data || {};
+    const saved = Array.isArray(d.projectTierOrder) ? d.projectTierOrder.filter((t) => TIER_ALL.includes(t)) : [];
+    return [...new Set([...saved, ...TIER_ALL])];
+  };
+  const tierProjects = (tier) => {
+    const d = state.data || {};
+    return Array.isArray(d.projects) ? d.projects.filter((p) => p && p.tier === tier) : [];
+  };
+  /** projects 数组始终按当前分组顺序分组存放，组内顺序即展示顺序 */
+  const writeProjects = (groups) => {
+    const d = state.data;
+    if (!d) return;
+    const order = tierOrderOf();
+    const rest = d.projects.filter((p) => !p || !TIER_ALL.includes(p.tier));
+    d.projects = order.flatMap((t) => groups[t] || []).concat(rest);
+  };
+  const rebuildProjects = () => {
+    if (!state.data || !Array.isArray(state.data.projects)) return;
+    const groups = {};
+    for (const t of TIER_ALL) groups[t] = tierProjects(t);
+    writeProjects(groups);
+  };
+
+  /** 组内重排：同一 tier 内 from → to */
+  const reorderTier = (tier, from, to) => {
+    const group = tierProjects(tier);
+    if (from === to || from < 0 || to < 0 || from >= group.length || to >= group.length) return false;
+    const [moved] = group.splice(from, 1);
+    group.splice(to, 0, moved);
+    const groups = {};
+    for (const t of TIER_ALL) groups[t] = t === tier ? group : tierProjects(t);
+    writeProjects(groups);
+    return true;
+  };
+
+  /** 跨组：把 fromTier 第 fromIdx 项插入 toTier 第 toIdx 位，同时改 tier */
+  const moveProjectTier = (fromTier, fromIdx, toTier, toIdx) => {
+    if (!state.data || fromTier === toTier) return false;
+    const src = tierProjects(fromTier);
+    if (fromIdx < 0 || fromIdx >= src.length) return false;
+    const moved = src[fromIdx];
+    src.splice(fromIdx, 1);
+    const dst = tierProjects(toTier);
+    dst.splice(Math.max(0, Math.min(toIdx, dst.length)), 0, moved);
+    moved.tier = toTier;
+    const groups = {};
+    for (const t of TIER_ALL) groups[t] = t === fromTier ? src : t === toTier ? dst : tierProjects(t);
+    writeProjects(groups);
+    return true;
+  };
+
+  /** 分组整体换位：把 dragTier 放到 targetTier 前/后 */
+  const moveTierGroup = (dragTier, targetTier, after) => {
+    if (!state.data || dragTier === targetTier) return false;
+    const order = tierOrderOf().filter((t) => t !== dragTier);
+    const idx = order.indexOf(targetTier);
+    order.splice(idx === -1 ? order.length : idx + (after ? 1 : 0), 0, dragTier);
+    const groups = {};
+    for (const t of TIER_ALL) groups[t] = tierProjects(t);
+    state.data.projectTierOrder = order;
+    writeProjects(groups);
+    return true;
+  };
+
+  const renderSortPanel = () => {
+    const box = $('sortCols');
+    const earlyBox = $('sortEarly');
+    if (!box || !state.data) return;
+    box.textContent = '';
+    earlyBox.textContent = '';
+    /** 当前拖拽上下文：item（项目行）/ group（分组标题）/ early（早期项目行） */
+    let dragCtx = null;
+
+    const clearMarks = () => {
+      for (const el of $('sortMask').querySelectorAll('.dragging, .drop-before, .drop-after, .drop-target')) {
+        el.classList.remove('dragging', 'drop-before', 'drop-after', 'drop-target');
+      }
+    };
+
+    const afterMarkDirtyMsg = (fromTier, tier) =>
+      fromTier === tier
+        ? `已调整「${TIER_TITLES[tier]}」组内顺序，保存后生效`
+        : `已把项目移入「${TIER_TITLES[tier]}」，保存后生效`;
+
+    /* ── projects 三组：组内拖拽 + 跨组拖拽 + 分组标题拖拽 ── */
+    const buildTierColumn = (tier) => {
+      const items = tierProjects(tier);
+      const colGrip = h('span', { class: 'item__grip sort-col__grip', text: '⠿', title: '按住拖动分组：调整组与组的先后', draggable: 'true' });
+      const colEl = h('div', { class: 'sort-col', 'data-tier': tier },
+        h('div', { class: 'sort-col__head' },
+          colGrip,
+          h('h3', { text: TIER_TITLES[tier] }),
+          h('span', { class: 'hint', text: items.length + ' 项' })
+        ),
+        h('p', { class: 'sort-col__sub', text: TIER_SUBS[tier] })
+      );
+
+      colGrip.addEventListener('dragstart', (e) => {
+        e.stopPropagation();
+        dragCtx = { kind: 'group', tier };
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', 'group:' + tier);
+        if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(colEl, 24, 16);
+        colEl.classList.add('dragging');
+      });
+      colGrip.addEventListener('dragend', () => { dragCtx = null; clearMarks(); });
+
+      colEl.addEventListener('dragover', (e) => {
+        if (!dragCtx || dragCtx.kind !== 'group' || dragCtx.tier === tier) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'move';
+        const r = colEl.getBoundingClientRect();
+        const after = e.clientX > r.left + r.width / 2;
+        for (const el of box.querySelectorAll('.sort-col')) el.classList.remove('drop-before', 'drop-after');
+        colEl.classList.add(after ? 'drop-after' : 'drop-before');
+      });
+      colEl.addEventListener('drop', (e) => {
+        if (!dragCtx || dragCtx.kind !== 'group' || dragCtx.tier === tier) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const fromTier = dragCtx.tier;
+        const r = colEl.getBoundingClientRect();
+        const after = e.clientX > r.left + r.width / 2;
+        dragCtx = null;
+        clearMarks();
+        if (!moveTierGroup(fromTier, tier, after)) return;
+        markDirty(`已调整分组顺序（${tierOrderOf().map((t) => TIER_TITLES[t]).join(' → ')}），保存后生效`);
+        renderSortPanel();
+      });
+
+      const listEl = h('div', { class: 'sort-list' });
+      if (!items.length) listEl.append(h('div', { class: 'sort-empty', text: '（空，可把项目拖到这里）' }));
+
+      items.forEach((item, i) => {
+        const hidden = item && item.visible === false;
+        const pageBreakOn = item && item.pageBreak === true;
+        const title = String((item && (item.title || item.slug)) || `第 ${i + 1} 项`);
+        const grip = h('span', { class: 'item__grip', text: '⠿', title: '按住拖动：组内排序，或拖到别的组', draggable: 'true' });
+        const breakBtn = h('button', {
+          class: 'ghost sort-item__brk' + (pageBreakOn ? ' on' : ''),
+          type: 'button',
+          text: '分页',
+          title: pageBreakOn ? '已设强制分页：打印时从该项目开始新的一页（点击取消）' : '打印 / 导出 PDF 时从该项目开始新的一页',
+        });
+        breakBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (item.pageBreak === true) delete item.pageBreak;
+          else item.pageBreak = true;
+          markDirty(item.pageBreak === true ? `「${title}」已设为打印时强制分页，点「保存」写盘` : `「${title}」已取消强制分页，点「保存」写盘`);
+          renderSortPanel();
+        });
+        const row = h('div', { class: 'sort-item' + (hidden ? ' sort-item--hidden' : '') },
+          grip,
+          h('span', { class: 'sort-item__no', text: '#' + (i + 1) }),
+          h('span', { class: 'sort-item__title', text: title, title }),
+          hidden ? h('span', { class: 'sort-item__badge', text: '已隐藏' }) : null,
+          breakBtn
+        );
+
+        grip.addEventListener('dragstart', (e) => {
+          e.stopPropagation();
+          dragCtx = { kind: 'item', tier, from: i };
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', `${tier}:${i}`);
+          if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(row, 18, 18);
+          row.classList.add('dragging');
+        });
+        grip.addEventListener('dragend', () => { dragCtx = null; clearMarks(); });
+
+        row.addEventListener('dragover', (e) => {
+          if (!dragCtx || dragCtx.kind !== 'item') return;
+          if (dragCtx.tier === tier && dragCtx.from === i) return;
+          e.preventDefault();
+          e.stopPropagation();
+          e.dataTransfer.dropEffect = 'move';
+          const r = row.getBoundingClientRect();
+          const after = e.clientY > r.top + r.height / 2;
+          for (const el of listEl.querySelectorAll('.sort-item')) el.classList.remove('drop-before', 'drop-after');
+          row.classList.add(after ? 'drop-after' : 'drop-before');
+        });
+        row.addEventListener('drop', (e) => {
+          if (!dragCtx || dragCtx.kind !== 'item') return;
+          e.preventDefault();
+          e.stopPropagation();
+          const { tier: fromTier, from } = dragCtx;
+          const r = row.getBoundingClientRect();
+          const after = e.clientY > r.top + r.height / 2;
+          dragCtx = null;
+          clearMarks();
+          if (fromTier === tier) {
+            let to = i + (after ? 1 : 0);
+            if (to > from) to--;
+            if (to === from || !reorderTier(tier, from, to)) return;
+          } else if (!moveProjectTier(fromTier, from, tier, i + (after ? 1 : 0))) {
+            return;
+          }
+          markDirty(afterMarkDirtyMsg(fromTier, tier));
+          renderSortPanel();
+        });
+        listEl.append(row);
+      });
+
+      // 落到列内空白 / 空列：追加到该组末尾（或空组第 0 位）
+      listEl.addEventListener('dragover', (e) => {
+        if (!dragCtx || dragCtx.kind !== 'item' || e.target.closest('.sort-item')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'move';
+        const empty = listEl.querySelector('.sort-empty');
+        if (empty) {
+          empty.classList.add('drop-target');
+        } else {
+          const rows = listEl.querySelectorAll('.sort-item');
+          for (const el of rows) el.classList.remove('drop-before', 'drop-after');
+          if (rows.length) rows[rows.length - 1].classList.add('drop-after');
+        }
+      });
+      listEl.addEventListener('drop', (e) => {
+        if (!dragCtx || dragCtx.kind !== 'item' || e.target.closest('.sort-item')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const { tier: fromTier, from } = dragCtx;
+        const len = tierProjects(tier).length;
+        dragCtx = null;
+        clearMarks();
+        if (fromTier === tier) {
+          if (len - 1 === from || !reorderTier(tier, from, len - 1)) return;
+        } else if (!moveProjectTier(fromTier, from, tier, len)) {
+          return;
+        }
+        markDirty(afterMarkDirtyMsg(fromTier, tier));
+        renderSortPanel();
+      });
+
+      colEl.append(listEl);
+      return colEl;
+    };
+
+    for (const tier of tierOrderOf()) box.append(buildTierColumn(tier));
+
+    /* ── 早期项目（minorProjects）：仅组内拖拽 ── */
+    const early = Array.isArray(state.data.minorProjects) ? state.data.minorProjects : [];
+    const earlyList = h('div', { class: 'sort-list' });
+    if (!early.length) earlyList.append(h('div', { class: 'sort-empty', text: '（空）' }));
+    early.forEach((item, i) => {
+      const title = String((item && item.title) || `第 ${i + 1} 项`);
+      const pageBreakOn = item && item.pageBreak === true;
+      const grip = h('span', { class: 'item__grip', text: '⠿', title: '按住拖动排序', draggable: 'true' });
+      const breakBtn = h('button', {
+        class: 'ghost sort-item__brk' + (pageBreakOn ? ' on' : ''),
+        type: 'button',
+        text: '分页',
+        title: pageBreakOn ? '已设强制分页：打印时从该项目开始新的一页（点击取消）' : '打印 / 导出 PDF 时从该项目开始新的一页',
+      });
+      breakBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (item.pageBreak === true) delete item.pageBreak;
+        else item.pageBreak = true;
+        markDirty(item.pageBreak === true ? `「${title}」已设为打印时强制分页，点「保存」写盘` : `「${title}」已取消强制分页，点「保存」写盘`);
+        renderSortPanel();
+      });
+      const row = h('div', { class: 'sort-item' },
+        grip,
+        h('span', { class: 'sort-item__no', text: '#' + (i + 1) }),
+        h('span', { class: 'sort-item__title', text: title, title }),
+        breakBtn
+      );
+      grip.addEventListener('dragstart', (e) => {
+        e.stopPropagation();
+        dragCtx = { kind: 'early', from: i };
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', 'early:' + i);
+        if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(row, 18, 18);
+        row.classList.add('dragging');
+      });
+      grip.addEventListener('dragend', () => { dragCtx = null; clearMarks(); });
+      row.addEventListener('dragover', (e) => {
+        if (!dragCtx || dragCtx.kind !== 'early' || dragCtx.from === i) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = 'move';
+        const r = row.getBoundingClientRect();
+        const after = e.clientY > r.top + r.height / 2;
+        for (const el of earlyList.querySelectorAll('.sort-item')) el.classList.remove('drop-before', 'drop-after');
+        row.classList.add(after ? 'drop-after' : 'drop-before');
+      });
+      row.addEventListener('drop', (e) => {
+        if (!dragCtx || dragCtx.kind !== 'early') return;
+        e.preventDefault();
+        e.stopPropagation();
+        const from = dragCtx.from;
+        const r = row.getBoundingClientRect();
+        const after = e.clientY > r.top + r.height / 2;
+        let to = i + (after ? 1 : 0);
+        if (to > from) to--;
+        dragCtx = null;
+        clearMarks();
+        if (to === from || from >= early.length || to >= early.length) return;
+        const [moved] = early.splice(from, 1);
+        early.splice(to, 0, moved);
+        markDirty('已调整「早期项目」顺序，保存后生效');
+        renderSortPanel();
+      });
+      earlyList.append(row);
+    });
+
+    earlyBox.append(h('div', { class: 'sort-col sort-col--wide' },
+      h('div', { class: 'sort-col__head' },
+        h('h3', { text: '早期项目（minorProjects）' }),
+        h('span', { class: 'hint', text: early.length + ' 项' })
+      ),
+      h('p', { class: 'sort-col__sub', text: '早期项目卡片，仅组内拖拽；与上方 projects 是两种结构，不互通' }),
+      earlyList
+    ));
+  };
+
+  const openSort = () => {
+    if (!state.data) return;
+    renderSortPanel();
+    $('sortMask').hidden = false;
+  };
+  const closeSort = () => {
+    $('sortMask').hidden = true;
+    render(true); // 主表单的编号与卡片顺序同步
+  };
+  $('sortBtn').addEventListener('click', openSort);
+  $('sortClose').addEventListener('click', closeSort);
+  $('sortSave').addEventListener('click', async () => {
+    await save();
+    if (!state.dirty) closeSort();
   });
 
   load();

@@ -1,0 +1,132 @@
+---
+/**
+ * 打印版项目分区（核心项目 / 个人项目 / 其他项目）
+ * 三个分区按 resume.ts 的 projectTierOrder 顺序由 resume.astro 渲染
+ * 项目带 pageBreak: true 时，打印从该项目开始新的一页（屏幕以虚线提示断点）
+ */
+import { projects, minorProjects } from '../data/resume';
+import { url } from '../lib/paths';
+
+interface Props {
+  tier: 'core' | 'personal' | 'minor';
+}
+const { tier } = Astro.props;
+
+/** 链接显示：去掉协议与 github.com 前缀，避免「GitHub · github.com/xxx」重复 */
+const shortHref = (h: string) =>
+  h.replace(/^https?:\/\//, '').replace(/github\.com\//, '').replace(/\/$/, '');
+
+const coreProjects = tier === 'core' ? projects.filter((p) => p.tier === 'core') : [];
+const personalProjects = tier === 'personal' ? projects.filter((p) => p.tier === 'personal') : [];
+/** 只有当前还有可见的「开源贡献」项目时，标题才带「/ 开源贡献」；隐藏后只保留「个人项目」 */
+const personalHeading = personalProjects.some((p) => (p.role ?? '').includes('开源'))
+  ? '个人项目 / 开源贡献'
+  : '个人项目';
+const otherProjects =
+  tier === 'minor'
+    ? [
+        ...projects
+          .filter((p) => p.tier === 'minor')
+          .map((p) => ({ title: p.title, period: p.period, summary: p.summary, pageBreak: p.pageBreak })),
+        ...minorProjects.map((m) => ({
+          title: m.title,
+          period: m.period,
+          summary: m.summary,
+          pageBreak: m.pageBreak,
+        })),
+      ]
+    : [];
+---
+
+{coreProjects.length > 0 && (
+  <section class:list={['sheet__section', { 'sheet__section--break': coreProjects[0].pageBreak }]}>
+    <h2>核心项目</h2>
+    {coreProjects.map((p, i) => (
+      <div class:list={['sheet__job', { 'sheet__job--break': p.pageBreak && i > 0 }]}>
+        <div class="sheet__job-top">
+          <h3>
+            <a href={url(`/projects/${p.slug}`)}>{p.title}</a>
+            <span class="sheet__sep">·</span>
+            <span class="sheet__role-sm">{p.role}</span>
+          </h3>
+          <span class="mono sheet__period">{p.period.replace('-', ' – ')}</span>
+        </div>
+        {!p.stackHidden && p.stack.length > 0 && (
+          <p class="sheet__field sheet__stack">{p.stack.join(' / ')}</p>
+        )}
+        <p class="sheet__field sheet__summary">{p.summary}</p>
+        <ul class="sheet__list">
+          {p.highlights.map((h) => (
+            <li><b>{h.title}</b>：{h.body}</li>
+          ))}
+        </ul>
+        <p class="sheet__value">
+          <span class="sheet__label">项目价值</span>
+          {p.value.join('')}
+        </p>
+      </div>
+    ))}
+  </section>
+)}
+
+{personalProjects.length > 0 && (
+  <section class:list={['sheet__section', { 'sheet__section--break': personalProjects[0].pageBreak }]}>
+    <h2>{personalHeading}</h2>
+    {personalProjects.map((p, i) => (
+      <div class:list={['sheet__job', { 'sheet__job--break': p.pageBreak && i > 0 }]}>
+        <div class="sheet__job-top">
+          <h3>
+            <a href={url(`/projects/${p.slug}`)}>{p.title}</a>
+            {p.role && p.role !== '个人项目' && (
+              <>
+                <span class="sheet__sep">·</span>
+                <span class="sheet__role-sm">{p.role}</span>
+              </>
+            )}
+          </h3>
+          <span class="mono sheet__period">{p.period.replace('-', ' – ')}</span>
+        </div>
+        {!p.stackHidden && p.stack.length > 0 && (
+          <p class="sheet__field sheet__stack">{p.stack.join(' / ')}</p>
+        )}
+        <p class="sheet__field sheet__summary">{p.summary}</p>
+        <ul class="sheet__list">
+          {p.highlights.map((h) => (
+            <li><b>{h.title}</b>：{h.body}</li>
+          ))}
+        </ul>
+        {p.value?.length ? (
+          <p class="sheet__value">
+            <span class="sheet__label">项目价值</span>
+            {p.value.join('')}
+          </p>
+        ) : null}
+        {p.links?.length ? (
+          <p class="sheet__links">
+            {p.links.map((l, i) => (
+              <span>
+                {i > 0 && '　'}
+                {l.label} · <a href={l.href} target="_blank" rel="noreferrer">{shortHref(l.href)}</a>
+              </span>
+            ))}
+          </p>
+        ) : null}
+      </div>
+    ))}
+  </section>
+)}
+
+{otherProjects.length > 0 && (
+  <section class:list={['sheet__section', { 'sheet__section--break': otherProjects[0].pageBreak }]}>
+    <h2>其他项目</h2>
+    <ul class="sheet__list">
+      {otherProjects.map((o, i) => (
+        <li class:list={[{ 'sheet__minor-break': o.pageBreak && i > 0 }]}>
+          <b>{o.title}</b>
+          <span class="sheet__inline-period mono">　{o.period.replace('-', ' – ')}</span>
+          {'　'}{o.summary}
+        </li>
+      ))}
+    </ul>
+  </section>
+)}

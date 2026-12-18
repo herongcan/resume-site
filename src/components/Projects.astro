@@ -40,9 +40,11 @@ const total = featured.length + rest.length;
           </div>
           <p class="minor__role">{m.role}</p>
           <p>{m.summary}</p>
-          <div class="project__stack">
-            {m.stack.map((t) => <span class="chip">{t}</span>)}
-          </div>
+          {!m.stackHidden && m.stack.length > 0 && (
+            <div class="project__stack">
+              {m.stack.map((t) => <span class="chip">{t}</span>)}
+            </div>
+          )}
         </article>
       ))}
     </div>
