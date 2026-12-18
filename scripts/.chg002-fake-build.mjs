@@ -4,7 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const ctrl = JSON.parse(readFileSync(path.join(here, 'ctrl.json'), 'utf8'));
+// CHG-003 起支持 PUBLISH_CTRL 指定独立控制文件，默认仍用 ctrl.json（兼容 CHG-002）
+const ctrlPath = process.env.PUBLISH_CTRL ?? path.join(here, 'ctrl.json');
+const ctrl = JSON.parse(readFileSync(ctrlPath, 'utf8'));
 const out = process.env.PUBLISH_OUT;
 const log = process.env.PUBLISH_LOG;
 const tag = ctrl.tag ?? 'v1';

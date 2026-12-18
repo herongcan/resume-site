@@ -1015,7 +1015,7 @@
       state.rev = json.rev ?? state.rev;
       state.dirty = false;
       setStatus('✓ 已保存 ' + json.bytes + ' 字节 / ' + json.lines + ' 行 · ' + new Date().toLocaleTimeString('zh-CN'), 'ok');
-      setTimeout(refreshPreview, 400);
+      watchPreview();
     } catch (err) {
       setStatus('保存失败：' + err.message, 'err');
     } finally {
@@ -1030,6 +1030,34 @@
     const u = new URL(base);
     u.searchParams.set('_r', Date.now());
     f.src = u.toString();
+  };
+
+  // CHG-003：保存后轮询预览构建进度，seq 递增则刷新 iframe；服务端不可用时安静退化为手动刷新
+  let previewWatchSeq = null;
+  let previewWatchTimer = null;
+  const watchPreview = () => {
+    if (previewWatchTimer) clearTimeout(previewWatchTimer);
+    const started = Date.now();
+    const tick = async () => {
+      try {
+        const r = await fetch('api/preview/status');
+        if (!r.ok) return;
+        const st = await r.json();
+        if (previewWatchSeq === null) previewWatchSeq = st.seq;
+        if (st.seq > previewWatchSeq) {
+          previewWatchSeq = st.seq;
+          refreshPreview();
+          setStatus('✓ 预览已更新 · ' + new Date().toLocaleTimeString('zh-CN'), 'ok');
+          return;
+        }
+        // 构建失败（不再 building 但 seq 未涨）或超时则停止轮询
+        if ((!st.building && st.error) || Date.now() - started >= 90000) return;
+        previewWatchTimer = setTimeout(tick, 1200);
+      } catch {
+        // 单用户模式或旧服务端没有该接口：忽略，保留手动「刷新预览」
+      }
+    };
+    tick();
   };
 
   $('save').addEventListener('click', save);

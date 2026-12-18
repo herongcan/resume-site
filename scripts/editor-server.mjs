@@ -161,6 +161,83 @@ function enqueuePublish(id) {
   publishTail = job.catch(() => {});
   return job;
 }
+
+// ── CHG-003 预览：保存后自动构建到 /u/<id>/preview/，与发布共用串行队列 ──
+const previewDir = (id) => path.join(siteDir(id), 'preview');
+/** 每用户预览状态：seq 单调增、building 标记、dirty 合并连续保存 */
+const PREVIEW_STATE = new Map();
+const previewState = (id) => {
+  let st = PREVIEW_STATE.get(id);
+  if (!st) { st = { seq: 0, building: false, dirty: false, lastError: '' }; PREVIEW_STATE.set(id, st); }
+  return st;
+};
+
+/** 入队一次预览构建：已在构建/已脏则只标脏（连续保存合并为一轮），复用发布队列保证不并发 */
+function enqueuePreview(id) {
+  const st = previewState(id);
+  st.dirty = true;
+  if (st.building) return Promise.resolve();
+  st.building = true;
+  let firstError = '';
+  const job = publishTail.then(async () => {
+    // 消费脏标记：构建期间又来保存则再跑一轮，直到队列干净
+    while (st.dirty) {
+      st.dirty = false;
+      try {
+        await buildPreviewOnce(id);
+        st.seq += 1;
+        st.lastError = '';
+      } catch (err) {
+        st.lastError = String(err.message ?? err).slice(-500);
+        if (!firstError) firstError = st.lastError;
+      }
+    }
+    st.building = false;
+    if (firstError) throw new Error(firstError);
+  }, () => {
+    st.dirty = false;
+    st.building = false;
+    throw new Error('预览队列被前序任务中断');
+  });
+  publishTail = job.catch(() => {});
+  return job;
+}
+
+/** 单轮预览构建：构建到 staging 再原子切换 preview/，不碰正式站点 */
+async function buildPreviewOnce(id) {
+  const dest = previewDir(id);
+  const staging = `${dest}.staging`;
+  rmSync(staging, { recursive: true, force: true });
+  const [cmd, ...args] = PUBLISH_CMD.split(/\s+/);
+  try {
+    await execFileAsync(cmd, args, {
+      cwd: ROOT,
+      env: {
+        ...process.env,
+        BASE_PATH: `/u/${id}/preview`,
+        SITE_URL: `${SITE_BASE_URL}/u/${id}/preview`,
+        PUBLISH_OUT: staging,
+        RESUME_DATA_FILE: dataPath(id),
+      },
+      timeout: 120_000,
+      maxBuffer: 8 * 1024 * 1024,
+    });
+  } catch (err) {
+    rmSync(staging, { recursive: true, force: true });
+    throw new Error((err.stderr || err.stdout || err.message || '').toString().slice(-600));
+  }
+  const backup = `${dest}.old`;
+  rmSync(backup, { recursive: true, force: true });
+  if (existsSync(dest)) renameSync(dest, backup);
+  try {
+    renameSync(staging, dest);
+  } catch (err) {
+    if (existsSync(backup)) renameSync(backup, dest);
+    throw err;
+  }
+  rmSync(backup, { recursive: true, force: true });
+}
+
 async function runPublish(id) {
   const dest = siteDir(id);
   const staging = `${dest}.staging`;
@@ -185,15 +262,21 @@ async function runPublish(id) {
     throw new Error((err.stderr || err.stdout || err.message || '').toString().slice(-600));
   }
   // 原子切换：先删旧站点再改名，两失败都不影响 staging 之外的可用版本
+  // CHG-003：旧站点里的 preview/ 子目录要保留，否则发布后预览 404
   const backup = `${dest}.old`;
+  const keptPreview = path.join(DATA_ROOT, `.preview-keep-${id}`);
   rmSync(backup, { recursive: true, force: true });
+  rmSync(keptPreview, { recursive: true, force: true });
+  if (existsSync(previewDir(id))) renameSync(previewDir(id), keptPreview);
   if (existsSync(dest)) renameSync(dest, backup);
   try {
     renameSync(staging, dest);
   } catch (err) {
     if (existsSync(backup)) renameSync(backup, dest);
+    if (existsSync(keptPreview)) renameSync(keptPreview, previewDir(id));
     throw err;
   }
+  if (existsSync(keptPreview)) renameSync(keptPreview, previewDir(id));
   rmSync(backup, { recursive: true, force: true });
   const db = users();
   if (db[id]) { db[id].publishedAt = new Date().toISOString(); writeFileSync(USERS_DB, `${JSON.stringify(db, null, 2)}\n`, 'utf8'); }
@@ -266,7 +349,7 @@ const server = createServer(async (req, res) => {
 
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
     try {
-      const preview = MULTI ? `${SITE_BASE_URL}/u/${id}/` : PREVIEW;
+      const preview = MULTI ? `${SITE_BASE_URL}/u/${id}/preview/` : PREVIEW;
       const html = readFileSync(UI_PATH, 'utf8').replaceAll('__PREVIEW_URL__', preview);
       return send(res, 200, html, 'text/html; charset=utf-8');
     } catch (err) {
@@ -485,6 +568,9 @@ const server = createServer(async (req, res) => {
       copyFileSync(dataPath(id), `${dataPath(id)}.bak`);
       writeFileSync(dataPath(id), text, 'utf8');
 
+      // CHG-003：多用户模式保存后异步排队重建预览（fire-and-forget），单用户模式不触发
+      if (MULTI) enqueuePreview(id).catch(() => {});
+
       return send(res, 200, {
         ok: true,
         bytes: Buffer.byteLength(text),
@@ -504,6 +590,30 @@ const server = createServer(async (req, res) => {
       return send(res, 200, result);
     } catch (err) {
       return send(res, 500, { ok: false, error: `发布失败：${err.message}` });
+    }
+  }
+
+  // ── CHG-003 预览状态：保存后客户端轮询 seq 变化决定是否刷新 iframe ──
+  if (url.pathname === '/api/preview/status' && req.method === 'GET') {
+    const st = previewState(id);
+    return send(res, 200, {
+      ok: true,
+      seq: st.seq,
+      building: st.building,
+      url: `${SITE_BASE_URL}/u/${id}/preview/`,
+      ...(st.lastError ? { error: st.lastError } : {}),
+    });
+  }
+
+  // ── CHG-003 手动重建预览：等待构建完成再返回 ──
+  if (url.pathname === '/api/preview' && req.method === 'POST') {
+    if (!MULTI) return send(res, 400, { ok: false, error: '单用户模式无需预览构建' });
+    try {
+      await enqueuePreview(id);
+      const st = previewState(id);
+      return send(res, 200, { ok: true, seq: st.seq, url: `${SITE_BASE_URL}/u/${id}/preview/`, ...(st.lastError ? { error: st.lastError } : {}) });
+    } catch (err) {
+      return send(res, 500, { ok: false, error: `预览构建失败：${err.message}` });
     }
   }
 
