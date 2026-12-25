@@ -1,6 +1,6 @@
 # 简历站与在线文案编辑器
 
-当前版本 v4。适用范围：基于本仓库给朋友同事自定义个人简历站——管理员手动开号，用户登录网页改简历并手动发布到独立子路径；同时保留本地单用户开发工作流。
+当前版本 v5。适用范围：基于本仓库给朋友同事自定义个人简历站——管理员手动开号，用户登录网页改简历并手动发布到独立子路径；同时保留本地单用户开发工作流。
 
 ## 已接受的规则
 
@@ -11,6 +11,7 @@
 - R-05 多用户账号与隔离：管理员用 `scripts/add-user.mjs <id>` 开号，随机口令只显示一次，`users.json` 只存 salt + sha256(salt:口令)；id 限 `^[a-z0-9-]{2,32}$`。登录签 `rt_session=<id>.<hmac>` cookie（HttpOnly/SameSite=Lax），服务端按 cookie 身份定位数据目录，忽略前端传入的 id 参数。未登录访问 API 返回 401。
 - R-06 发布：登录用户点「发布站点」，先保存未提交改动，再由全局串行队列构建；按 `BASE_PATH=/u/<id>` 输出到 `DATA_ROOT/sites/<id>/`，对外 `https://resume.herongcan.icu/u/<id>/`。构建失败保留旧站点，成功才原子切换并记 `publishedAt`。队列保证同一时刻只跑一个构建（服务器 1.8G 内存）。
 - R-07 部署形态：域名 `resume.herongcan.icu` 已备案、HTTPS 证书就位；Nginx 在原有简历站配置上新增 `/edit/` 反代到 127.0.0.1:4399（读超时 180s）和 `/u/` 静态到 `sites/`，原主站配置不变。systemd 单元 `resume-tool` 常驻编辑器并开机自启；服务器 Node 22.23.4 装在 `/opt/node22`（Astro 需 ≥22.12）。
+- R-09 空字段收敛（CHG-005）：项目的 `value`（项目价值）、`stack`（技术栈）、`links`（相关链接）三类可空字段，在数据层 `cleanProjectFields` 剔除空字符串、纯空格、`null`/`undefined` 与无效链接后收敛为数组；模板对这三项一律成对守卫（`length > 0` 才渲染容器与标签），首页、详情页与 `/resume/` 打印版（PDF 来源）均不渲染未填写项。编辑器表单仍显示所有字段便于录入。
 - R-08 实时预览：编辑器预览地址为 `/u/<id>/preview/`，与正式站 `/u/<id>/` 分离，走既有 Nginx `/u/` alias，无需新增路由。多用户模式保存成功后服务端异步入队重建预览（fire-and-forget），构建到 `sites/<id>/preview/`、`BASE_PATH=/u/<id>/preview`；连续保存以脏标记合并为一轮。预览与发布共用同一串行队列，不并发、峰值内存不叠加；发布原子切换时保留既有 `preview/` 子目录避免预览 404。新增 `GET /api/preview/status`（`seq`/`building`/`url`，需登录）与 `POST /api/preview`（手动重建、等待完成），客户端保存后轮询 `seq` 递增则带 `?v=` 刷新 iframe；预览构建失败不影响保存与正式站。单用户模式不触发预览构建。CHG-004 起 `PREVIEW_MODE=dev` 可切到单实例常驻 dev server（懒启动、约 150–250MB）：保存/换头像时同步当前用户数据到共享源触发 HMR，预览地址 `SITE_BASE_URL/preview/resume/`，status 增加 `mode` 字段，前端识别 dev 后延时刷新；多会话共享同一份预览数据（最后保存者决定），强隔离回退 `build`。build 模式仍为默认。编辑器 `refreshPreview` 以 iframe 当前地址为准并保留滚动位置，两种模式均不跳首页、不丢滚动。
 - 范围外：自助注册、自定义域名、多人协作、在线 Markdown 写作、账号找回。
 
@@ -36,5 +37,6 @@
 | AC-19 | 发布保留预览 | 发布后 `/u/<id>/preview/` 仍可访问 | 本地 preview 内容不变；服务器发布后预览页 200 |
 | AC-20 | 回归 | 单用户、编辑能力、打印版、隔离不退化 | tsc + build + CHG-002 8/8 + 单用户保存不触发预览 |
 | AC-21～AC-26 | dev 预览与不跳首页 | dev 模式秒级同步、共享语义、路径/滚动保留、回归 build | CHG-004 7/7 + 真机 dev 635ms ready `/preview/resume/` 200；CHG-002 8/8、CHG-003 7/7 |
+| AC-27～AC-29 | 未填写三字段不渲染 | `value`/`stack`/`links` 留空时首页、详情页与打印版不渲染对应行，非空照常 | CHG-005 19/19（空值无残留 + 非空回归）；CHG-002/003/004 全过，tsc + build 8 页 |
 
 复现命令或步骤：本地 `npm run dev` + `npm run edit`；多用户端到端 `node scripts/test-chg002.mjs`（8/8）、`node scripts/test-chg003.mjs`（7/7）；服务器 `https://resume.herongcan.icu/edit/` 登录后发布，访问 `/u/<id>/`。打印验证用本地 http 服务 8799 + CDP `Page.printToPDF`。
