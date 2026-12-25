@@ -57,14 +57,16 @@ const description = `${p.title}：${p.tagline}。${p.summary}`.slice(0, 150);
       </div>
     </section>
 
-    <section class="detail__section">
-      <h2>价值与结果</h2>
-      <ul class="value">
-        {p.value.map((v) => <li>{v}</li>)}
-      </ul>
-    </section>
+    {p.value.length > 0 && (
+      <section class="detail__section">
+        <h2>价值与结果</h2>
+        <ul class="value">
+          {p.value.map((v) => <li>{v}</li>)}
+        </ul>
+      </section>
+    )}
 
-    {p.links?.length && (
+    {p.links.length > 0 && (
       <section class="detail__section">
         <h2>相关链接</h2>
         <div class="project__links">

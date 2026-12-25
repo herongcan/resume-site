@@ -36,7 +36,7 @@ const detailId = `detail-${p.slug}`;
       </svg>
     </button>
     <span class="project__hint">
-      {p.highlights.length} 条要点{p.links?.length ? ` · ${p.links.length} 个链接` : ''}
+      {p.highlights.length} 条要点{p.links.length > 0 ? ` · ${p.links.length} 个链接` : ''}
     </span>
     <a class="project__more" href={url(`/projects/${p.slug}`)}>详情页 →</a>
   </div>
@@ -51,10 +51,12 @@ const detailId = `detail-${p.slug}`;
           </div>
         ))}
       </div>
-      <ul class="value">
-        {p.value.map((v) => <li>{v}</li>)}
-      </ul>
-      {p.links?.length && (
+      {p.value.length > 0 && (
+        <ul class="value">
+          {p.value.map((v) => <li>{v}</li>)}
+        </ul>
+      )}
+      {p.links.length > 0 && (
         <div class="project__links">
           {p.links.map((l) => (
             <a href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>

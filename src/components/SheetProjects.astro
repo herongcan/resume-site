@@ -60,10 +60,12 @@ const otherProjects =
             <li><b>{h.title}</b>：{h.body}</li>
           ))}
         </ul>
-        <p class="sheet__value">
-          <span class="sheet__label">项目价值</span>
-          {p.value.join('')}
-        </p>
+        {p.value.length > 0 && (
+          <p class="sheet__value">
+            <span class="sheet__label">项目价值</span>
+            {p.value.join('')}
+          </p>
+        )}
       </div>
     ))}
   </section>
@@ -95,13 +97,13 @@ const otherProjects =
             <li><b>{h.title}</b>：{h.body}</li>
           ))}
         </ul>
-        {p.value?.length ? (
+        {p.value.length > 0 ? (
           <p class="sheet__value">
             <span class="sheet__label">项目价值</span>
             {p.value.join('')}
           </p>
         ) : null}
-        {p.links?.length ? (
+        {p.links.length > 0 ? (
           <p class="sheet__links">
             {p.links.map((l, i) => (
               <span>

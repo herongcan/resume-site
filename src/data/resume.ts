@@ -59,6 +59,27 @@ export interface ProjectLink extends Visible {
   href: string;
 }
 
+/** 已填写判定：字符串去空白后非空（null / undefined / 纯空格 / 非字符串均视为未填写） */
+const filled = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0;
+
+/**
+ * 归一化项目三类可空字段（stack / value / links）：
+ * 剔除空字符串、纯空格、null/undefined、空数组及缺少 label 或 href 的链接；
+ * 统一收敛为数组，保证模板无需判空即可安全使用，空字段不渲染任何标签或空容器。
+ */
+export const cleanProjectFields = <T extends { stack?: unknown; value?: unknown; links?: unknown }>(p: T): T => {
+  const stack = Array.isArray(p.stack) ? p.stack.filter(filled).map((s) => s.trim()) : [];
+  const value = Array.isArray(p.value) ? p.value.filter(filled).map((s) => s.trim()) : [];
+  const links = Array.isArray(p.links)
+    ? p.links
+        .filter((l: unknown): l is ProjectLink =>
+          !!l && typeof l === 'object' &&
+          filled((l as ProjectLink).label) && filled((l as ProjectLink).href))
+        .map((l) => ({ ...l, label: l.label.trim(), href: l.href.trim() } as ProjectLink))
+    : [];
+  return { ...p, stack, value, links } as T;
+};
+
 
 /** core = 核心项目（工作）｜personal = 个人项目 / 开源｜minor = 其他项目（一行式） */
 export type ProjectTier = 'core' | 'personal' | 'minor';
@@ -110,11 +131,12 @@ const tierRank = (t: ProjectTier) => {
 // JSON 里 tier 是宽泛的 string，这里收窄回 ProjectTier 联合类型
 // 组间按 projectTierOrder，组内保持 JSON 数组顺序（sort 稳定；编辑器拖拽写回）
 export const projects: Project[] = shown(raw.projects as Project[])
+  .map(cleanProjectFields)
   .sort((a, b) => tierRank(a.tier) - tierRank(b.tier));
-export const minorProjects = shown(raw.minorProjects) as (typeof raw.minorProjects[number] & {
+export const minorProjects = (shown(raw.minorProjects) as (typeof raw.minorProjects[number] & {
   stackHidden?: boolean;
   pageBreak?: boolean;
-})[];
+})[]).map(cleanProjectFields);
 export const capabilityMigration = shown(raw.capabilityMigration);
 export const fullstackDeliveries = shown(raw.fullstackDeliveries);
 export const techSummary = shown(raw.techSummary);
